@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block titel %}Neuer Standort{% endblock %}
+{% block inhalt %}
+<h1>Neuer Standort</h1>
+<form method="post" class="karte formular">
+  <label>Standort-ID *<input name="code" value="{{ d.code }}" required autofocus placeholder="z. B. KY0563"></label>
+  <label>Name<input name="name" value="{{ d.name }}" placeholder="z. B. Köln 211 - KY0563"></label>
+  <label>Kommentar<textarea name="kommentar" rows="3">{{ d.kommentar }}</textarea></label>
+  <div class="aktionen"><button class="knopf primaer">Anlegen</button>
+  <a href="{{ url_for('standorte') }}">Abbrechen</a></div>
+</form>
+{% endblock %}

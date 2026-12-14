@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, seit with context %}
+{% block titel %}Übersicht{% endblock %}
+{% block inhalt %}
+<div class="kennzahlen">
+  <a class="kz rot" href="?status=besteht"><b>{{ zahlen.besteht }}</b>Problem besteht</a>
+  <a class="kz gelb" href="?status=wird"><b>{{ zahlen.wird }}</b>Wird behoben</a>
+  <a class="kz gruen" href="?status=behoben"><b>{{ zahlen.behoben }}</b>Behoben</a>
+</div>
+
+<form class="filterleiste" method="get">
+  <div class="chips">
+    {% for key, (label, _) in FILTER.items() %}
+      <a class="chip {{ 'an' if key == fkey }}" href="?status={{ key }}{% if q %}&q={{ q|urlencode }}{% endif %}">{{ label }} <span>{{ zahlen[key] }}</span></a>
+    {% endfor %}
+  </div>
+  <input type="hidden" name="status" value="{{ fkey }}">
+  <input type="search" name="q" value="{{ q }}" placeholder="Suchen: Standort, Name, Problem, Ticket-ID …">
+</form>
+
+<p class="leise">{{ vorgaenge|length }} Vorgänge{% if fkey == 'offen' %} an {{ standorte_offen }} Standorten{% endif %} · archivierte Standorte ausgeblendet</p>
+
+{% if vorgaenge %}
+<table class="liste klickbar">
+  <thead><tr>
+    <th>Standort</th><th>Problem</th><th>Status</th><th>Besteht seit</th><th>Aktueller Stand</th><th>Ticket-ID</th>
+  </tr></thead>
+  <tbody>
+  {% for v in vorgaenge %}
+    <tr onclick="location.href='{{ url_for('vorgang_detail', vid=v.id) }}'">
+      <td><a href="{{ url_for('standort_detail', sid=v.standort_id) }}" onclick="event.stopPropagation()"><b>{{ v.code }}</b></a><div class="leise klein">{{ v.name }}</div></td>
+      <td>{{ v.beschreibung }}</td>
+      <td>{{ badge(v.status) }}</td>
+      <td class="nowrap">{{ seit(v.seit) }}</td>
+      <td><span class="leise klein">{{ v.letzt_datum|datum }}</span><div class="stand">{{ v.letzt_kommentar }}</div></td>
+      <td class="klein">{{ v.ticket_id }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="leer">Keine Vorgänge für diesen Filter.</div>
+{% endif %}
+{% endblock %}

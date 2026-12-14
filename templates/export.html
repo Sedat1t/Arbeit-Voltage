@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block titel %}Export{% endblock %}
+{% block inhalt %}
+<h1>Export &amp; Backup</h1>
+<div class="exportkarten">
+  <a class="karte export" href="{{ url_for('export_seite', fmt='xlsx') }}">
+    <b>Excel (.xlsx)</b>
+    <span>Vollständig: Übersicht, Standorte, Vorgänge und kompletter Verlauf in vier Blättern. Gut als Backup.</span>
+  </a>
+  <a class="karte export" href="{{ url_for('export_seite', fmt='csv') }}">
+    <b>CSV</b>
+    <span>Übersicht: eine Zeile je Vorgang mit aktuellem Stand (inkl. archivierter Standorte). Semikolon-getrennt für Excel.</span>
+  </a>
+</div>
+<div class="karte klein">
+  <b>Tipp zum Backup:</b> Alle Daten liegen in einer einzigen Datei:<br>
+  <code>{{ db_pfad }}</code><br>
+  Eine Kopie dieser Datei ist das vollständigste Backup. Zum Wiederherstellen das Tool schließen und die Datei zurückkopieren.
+</div>
+{% endblock %}

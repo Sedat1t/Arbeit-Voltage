@@ -1,0 +1,501 @@
+"""Voltage-Tool: lokales Web-Tool zur Verfolgung von Standort-Problemen.
+
+Start: start.bat (Windows) oder `python app.py`.
+Alle Daten liegen in daten.db im selben Ordner.
+"""
+import os
+import socket
+import sqlite3
+import threading
+import webbrowser
+from datetime import date, datetime
+
+from flask import (Flask, abort, flash, g, redirect, render_template, request,
+                   send_file, url_for)
+
+import export
+import importer
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.path.join(BASE, "daten.db")
+HOST, PORT = "127.0.0.1", 5055
+
+STATUS = ["Problem besteht", "Problem wird behoben", "Problem wurde behoben"]
+OFFEN = STATUS[:2]
+STATUS_CSS = {STATUS[0]: "rot", STATUS[1]: "gelb", STATUS[2]: "gruen"}
+FILTER = {
+    "offen": ("Alle offenen", OFFEN),
+    "besteht": ("Problem besteht", [STATUS[0]]),
+    "wird": ("Wird behoben", [STATUS[1]]),
+    "behoben": ("Behoben", [STATUS[2]]),
+    "alle": ("Alle", STATUS),
+}
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS standort (
+    id           INTEGER PRIMARY KEY,
+    code         TEXT NOT NULL UNIQUE,
+    name         TEXT NOT NULL DEFAULT '',
+    kommentar    TEXT NOT NULL DEFAULT '',
+    archiviert   INTEGER NOT NULL DEFAULT 0,
+    archiviert_am TEXT,
+    angelegt_am  TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS vorgang (
+    id           INTEGER PRIMARY KEY,
+    standort_id  INTEGER NOT NULL REFERENCES standort(id),
+    beschreibung TEXT NOT NULL,
+    ticket       TEXT NOT NULL DEFAULT '',
+    ticket_id    TEXT NOT NULL DEFAULT '',
+    status       TEXT NOT NULL,
+    seit         TEXT,
+    angelegt_am  TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS historie (
+    id           INTEGER PRIMARY KEY,
+    vorgang_id   INTEGER NOT NULL REFERENCES vorgang(id),
+    datum        TEXT NOT NULL,
+    status_alt   TEXT,
+    status_neu   TEXT NOT NULL,
+    kommentar    TEXT NOT NULL,
+    erfasst_am   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_vorgang_standort ON vorgang(standort_id);
+CREATE INDEX IF NOT EXISTS ix_historie_vorgang ON historie(vorgang_id);
+"""
+
+app = Flask(__name__)
+app.secret_key = "lokal-voltage-tool"
+
+
+# ---------------------------------------------------------------- Datenbank
+def db():
+    if "db" not in g:
+        g.db = sqlite3.connect(DB_PATH)
+        g.db.row_factory = sqlite3.Row
+        g.db.execute("PRAGMA foreign_keys = ON")
+    return g.db
+
+
+@app.teardown_appcontext
+def close_db(_exc):
+    conn = g.pop("db", None)
+    if conn is not None:
+        conn.close()
+
+
+def init_db():
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.executescript(SCHEMA)
+
+
+def jetzt():
+    return datetime.now().isoformat(timespec="seconds")
+
+
+def heute():
+    return date.today().isoformat()
+
+
+def parse_datum(text):
+    """Akzeptiert JJJJ-MM-TT (Datumsfeld) oder TT.MM.JJJJ. Gibt ISO oder None."""
+    text = (text or "").strip()
+    for fmt in ("%Y-%m-%d", "%d.%m.%Y"):
+        try:
+            return datetime.strptime(text, fmt).date().isoformat()
+        except ValueError:
+            pass
+    return None
+
+
+def standort_oder_404(sid):
+    row = db().execute("SELECT * FROM standort WHERE id=?", (sid,)).fetchone()
+    if row is None:
+        abort(404)
+    return row
+
+
+def vorgang_oder_404(vid):
+    row = db().execute(
+        "SELECT v.*, s.code, s.name, s.archiviert FROM vorgang v "
+        "JOIN standort s ON s.id=v.standort_id WHERE v.id=?", (vid,)).fetchone()
+    if row is None:
+        abort(404)
+    return row
+
+
+def ist_leer():
+    return db().execute("SELECT COUNT(*) FROM standort").fetchone()[0] == 0
+
+
+VORGANG_LISTE_SQL = """
+SELECT v.*, s.code, s.name, s.archiviert,
+       (SELECT h.datum FROM historie h WHERE h.vorgang_id=v.id
+         ORDER BY h.datum DESC, h.id DESC LIMIT 1) AS letzt_datum,
+       (SELECT h.kommentar FROM historie h WHERE h.vorgang_id=v.id
+         ORDER BY h.datum DESC, h.id DESC LIMIT 1) AS letzt_kommentar
+FROM vorgang v JOIN standort s ON s.id = v.standort_id
+"""
+STATUS_ORDER = ("CASE v.status WHEN 'Problem besteht' THEN 0 "
+                "WHEN 'Problem wird behoben' THEN 1 ELSE 2 END")
+
+
+# ---------------------------------------------------------------- Jinja
+@app.template_filter("datum")
+def f_datum(iso):
+    if not iso:
+        return ""
+    try:
+        return datetime.fromisoformat(iso).strftime("%d.%m.%Y")
+    except ValueError:
+        return iso
+
+
+@app.template_filter("tage")
+def f_tage(iso):
+    if not iso:
+        return ""
+    try:
+        n = (date.today() - date.fromisoformat(iso[:10])).days
+    except ValueError:
+        return ""
+    if n <= 0:
+        return "heute"
+    return "1 Tag" if n == 1 else f"{n} Tage"
+
+
+@app.context_processor
+def globals_():
+    return {"STATUS": STATUS, "STATUS_CSS": STATUS_CSS, "heute": heute(),
+            "db_leer": ist_leer()}
+
+
+# ---------------------------------------------------------------- Übersicht
+@app.route("/")
+def uebersicht():
+    if ist_leer():
+        return redirect(url_for("import_seite"))
+    fkey = request.args.get("status", "offen")
+    if fkey not in FILTER:
+        fkey = "offen"
+    q = request.args.get("q", "").strip()
+    statuse = FILTER[fkey][1]
+
+    sql = VORGANG_LISTE_SQL + " WHERE s.archiviert=0 AND v.status IN (%s)" % (
+        ",".join("?" * len(statuse)))
+    params = list(statuse)
+    if q:
+        sql += (" AND (s.code LIKE ? OR s.name LIKE ? OR v.beschreibung LIKE ?"
+                " OR v.ticket_id LIKE ?)")
+        params += [f"%{q}%"] * 4
+    sql += f" ORDER BY {STATUS_ORDER}, s.code, v.id"
+    vorgaenge = db().execute(sql, params).fetchall()
+
+    zahlen = {s: 0 for s in STATUS}
+    for row in db().execute(
+            "SELECT v.status, COUNT(*) n FROM vorgang v JOIN standort s "
+            "ON s.id=v.standort_id WHERE s.archiviert=0 GROUP BY v.status"):
+        zahlen[row["status"]] = row["n"]
+    zahlen_filter = {
+        "offen": zahlen[STATUS[0]] + zahlen[STATUS[1]],
+        "besteht": zahlen[STATUS[0]], "wird": zahlen[STATUS[1]],
+        "behoben": zahlen[STATUS[2]], "alle": sum(zahlen.values()),
+    }
+    standorte_offen = len({v["standort_id"] for v in vorgaenge
+                           if v["status"] in OFFEN})
+    return render_template("uebersicht.html", vorgaenge=vorgaenge, fkey=fkey,
+                           FILTER=FILTER, zahlen=zahlen_filter, q=q,
+                           standorte_offen=standorte_offen)
+
+
+# ---------------------------------------------------------------- Standorte
+@app.route("/standorte")
+def standorte():
+    ansicht = request.args.get("ansicht", "aktiv")
+    q = request.args.get("q", "").strip()
+    sql = """
+    SELECT s.*,
+      (SELECT COUNT(*) FROM vorgang v WHERE v.standort_id=s.id
+         AND v.status IN ('Problem besteht','Problem wird behoben')) AS offen,
+      (SELECT COUNT(*) FROM vorgang v WHERE v.standort_id=s.id) AS gesamt
+    FROM standort s WHERE 1=1"""
+    params = []
+    if ansicht == "aktiv":
+        sql += " AND s.archiviert=0"
+    elif ansicht == "archiv":
+        sql += " AND s.archiviert=1"
+    if q:
+        sql += " AND (s.code LIKE ? OR s.name LIKE ? OR s.kommentar LIKE ?)"
+        params += [f"%{q}%"] * 3
+    sql += " ORDER BY s.code"
+    rows = db().execute(sql, params).fetchall()
+    return render_template("standorte.html", standorte=rows, ansicht=ansicht, q=q)
+
+
+def standort_formdaten():
+    return {k: request.form.get(k, "").strip()
+            for k in ("code", "name", "kommentar")}
+
+
+@app.route("/standort/neu", methods=["GET", "POST"])
+def standort_neu():
+    daten = {"code": "", "name": "", "kommentar": ""}
+    if request.method == "POST":
+        daten = standort_formdaten()
+        fehler = standort_pruefen(daten)
+        if not fehler:
+            cur = db().execute(
+                "INSERT INTO standort(code,name,kommentar,angelegt_am) "
+                "VALUES (?,?,?,?)",
+                (daten["code"], daten["name"], daten["kommentar"], jetzt()))
+            db().commit()
+            flash(f"Standort {daten['code']} angelegt.", "ok")
+            return redirect(url_for("standort_detail", sid=cur.lastrowid))
+        flash(fehler, "fehler")
+    return render_template("standort_neu.html", d=daten)
+
+
+def standort_pruefen(daten, eigene_id=None):
+    if not daten["code"]:
+        return "Bitte eine Standort-ID angeben."
+    row = db().execute("SELECT id FROM standort WHERE code=? COLLATE NOCASE",
+                       (daten["code"],)).fetchone()
+    if row and row["id"] != eigene_id:
+        return f"Standort-ID {daten['code']} gibt es bereits."
+    return None
+
+
+@app.route("/standort/<int:sid>")
+def standort_detail(sid):
+    s = standort_oder_404(sid)
+    vorgaenge = db().execute(
+        VORGANG_LISTE_SQL + f" WHERE v.standort_id=? ORDER BY {STATUS_ORDER}, v.id DESC",
+        (sid,)).fetchall()
+    return render_template("standort.html", s=s, vorgaenge=vorgaenge)
+
+
+@app.route("/standort/<int:sid>/bearbeiten", methods=["POST"])
+def standort_bearbeiten(sid):
+    standort_oder_404(sid)
+    daten = standort_formdaten()
+    fehler = standort_pruefen(daten, eigene_id=sid)
+    if fehler:
+        flash(fehler, "fehler")
+    else:
+        db().execute("UPDATE standort SET code=?, name=?, kommentar=? WHERE id=?",
+                     (daten["code"], daten["name"], daten["kommentar"], sid))
+        db().commit()
+        flash("Standort gespeichert.", "ok")
+    return redirect(url_for("standort_detail", sid=sid))
+
+
+@app.route("/standort/<int:sid>/archiv", methods=["POST"])
+def standort_archiv(sid):
+    s = standort_oder_404(sid)
+    if s["archiviert"]:
+        db().execute("UPDATE standort SET archiviert=0, archiviert_am=NULL WHERE id=?",
+                     (sid,))
+        flash(f"Standort {s['code']} ist wieder aktiv.", "ok")
+    else:
+        db().execute("UPDATE standort SET archiviert=1, archiviert_am=? WHERE id=?",
+                     (jetzt(), sid))
+        flash(f"Standort {s['code']} archiviert. Er erscheint nicht mehr in der "
+              "Übersicht, alle Daten bleiben erhalten.", "ok")
+    db().commit()
+    return redirect(url_for("standort_detail", sid=sid))
+
+
+# ---------------------------------------------------------------- Vorgänge
+def vorgang_formdaten():
+    return {k: request.form.get(k, "").strip()
+            for k in ("standort", "beschreibung", "ticket", "ticket_id",
+                      "status", "seit", "kommentar")}
+
+
+@app.route("/vorgang/neu", methods=["GET", "POST"])
+def vorgang_neu():
+    standort_liste = db().execute(
+        "SELECT id, code, name FROM standort WHERE archiviert=0 ORDER BY code"
+    ).fetchall()
+    d = {"standort": "", "beschreibung": "", "ticket": "", "ticket_id": "",
+         "status": STATUS[0], "seit": heute(), "kommentar": ""}
+    sid = request.args.get("standort", type=int)
+    if sid:
+        s = db().execute("SELECT code FROM standort WHERE id=?", (sid,)).fetchone()
+        if s:
+            d["standort"] = s["code"]
+
+    if request.method == "POST":
+        d = vorgang_formdaten()
+        code = d["standort"].split(" ")[0].strip()
+        s = db().execute("SELECT * FROM standort WHERE code=? COLLATE NOCASE",
+                         (code,)).fetchone()
+        seit = parse_datum(d["seit"])
+        if not s:
+            flash(f"Standort „{code or '?'}“ nicht gefunden. Bitte zuerst den "
+                  "Standort anlegen oder aus der Liste wählen.", "fehler")
+        elif not d["beschreibung"]:
+            flash("Bitte das Problem beschreiben.", "fehler")
+        elif d["status"] not in STATUS:
+            flash("Ungültiger Status.", "fehler")
+        elif not seit:
+            flash("Bitte ein gültiges Datum für „Besteht seit“ angeben.", "fehler")
+        else:
+            cur = db().execute(
+                "INSERT INTO vorgang(standort_id,beschreibung,ticket,ticket_id,"
+                "status,seit,angelegt_am) VALUES (?,?,?,?,?,?,?)",
+                (s["id"], d["beschreibung"], d["ticket"], d["ticket_id"],
+                 d["status"], seit, jetzt()))
+            vid = cur.lastrowid
+            kommentar = "Vorgang angelegt"
+            if d["kommentar"]:
+                kommentar += ": " + d["kommentar"]
+            db().execute(
+                "INSERT INTO historie(vorgang_id,datum,status_alt,status_neu,"
+                "kommentar,erfasst_am) VALUES (?,?,?,?,?,?)",
+                (vid, seit, None, d["status"], kommentar, jetzt()))
+            db().commit()
+            flash(f"Vorgang für {s['code']} angelegt.", "ok")
+            if request.form.get("weiter"):
+                return redirect(url_for("vorgang_neu"))
+            return redirect(url_for("standort_detail", sid=s["id"]))
+    return render_template("vorgang_neu.html", d=d, standort_liste=standort_liste)
+
+
+def vorgang_seite(vid, status_form=None):
+    v = vorgang_oder_404(vid)
+    historie = db().execute(
+        "SELECT * FROM historie WHERE vorgang_id=? ORDER BY datum DESC, id DESC",
+        (vid,)).fetchall()
+    sf = status_form or {"status": v["status"], "datum": heute(), "kommentar": ""}
+    return render_template("vorgang.html", v=v, historie=historie, sf=sf)
+
+
+@app.route("/vorgang/<int:vid>")
+def vorgang_detail(vid):
+    return vorgang_seite(vid)
+
+
+@app.route("/vorgang/<int:vid>/status", methods=["POST"])
+def vorgang_status(vid):
+    v = vorgang_oder_404(vid)
+    sf = {k: request.form.get(k, "").strip() for k in ("status", "datum", "kommentar")}
+    datum = parse_datum(sf["datum"])
+    fehler = None
+    if sf["status"] not in STATUS:
+        fehler = "Bitte einen gültigen Status wählen."
+    elif not datum:
+        fehler = "Bitte ein gültiges Datum angeben."
+    elif not sf["kommentar"]:
+        fehler = "Ein Kommentar ist Pflicht – bitte kurz festhalten, was passiert ist."
+    if fehler:
+        flash(fehler, "fehler")
+        return vorgang_seite(vid, sf), 400
+
+    db().execute(
+        "INSERT INTO historie(vorgang_id,datum,status_alt,status_neu,kommentar,"
+        "erfasst_am) VALUES (?,?,?,?,?,?)",
+        (vid, datum, v["status"], sf["status"], sf["kommentar"], jetzt()))
+    db().execute("UPDATE vorgang SET status=? WHERE id=?", (sf["status"], vid))
+    db().commit()
+    if sf["status"] != v["status"]:
+        flash(f"Status geändert: {v['status']} → {sf['status']}.", "ok")
+    else:
+        flash("Neuer Stand gespeichert.", "ok")
+    return redirect(url_for("vorgang_detail", vid=vid))
+
+
+@app.route("/vorgang/<int:vid>/bearbeiten", methods=["POST"])
+def vorgang_bearbeiten(vid):
+    vorgang_oder_404(vid)
+    d = {k: request.form.get(k, "").strip()
+         for k in ("beschreibung", "ticket", "ticket_id", "seit")}
+    seit = parse_datum(d["seit"]) if d["seit"] else None
+    if not d["beschreibung"]:
+        flash("Die Beschreibung darf nicht leer sein.", "fehler")
+    elif d["seit"] and not seit:
+        flash("Ungültiges Datum bei „Besteht seit“.", "fehler")
+    else:
+        db().execute(
+            "UPDATE vorgang SET beschreibung=?, ticket=?, ticket_id=?, seit=? "
+            "WHERE id=?",
+            (d["beschreibung"], d["ticket"], d["ticket_id"], seit, vid))
+        db().commit()
+        flash("Vorgang gespeichert.", "ok")
+    return redirect(url_for("vorgang_detail", vid=vid))
+
+
+# ---------------------------------------------------------------- Import / Export
+@app.route("/import", methods=["GET", "POST"])
+def import_seite():
+    if not ist_leer():
+        flash("Der Excel-Import ist nur einmalig in eine leere Datenbank möglich.",
+              "fehler")
+        return redirect(url_for("uebersicht"))
+    if request.method == "POST":
+        datei = request.files.get("datei")
+        if not datei or not datei.filename.lower().endswith((".xlsx", ".xlsm")):
+            flash("Bitte eine Excel-Datei (.xlsx) auswählen.", "fehler")
+        else:
+            try:
+                st = importer.importiere(db(), datei.stream, STATUS, jetzt(), heute())
+            except importer.ImportFehler as e:
+                db().rollback()
+                flash(str(e), "fehler")
+            else:
+                db().commit()
+                flash(f"Import fertig: {st['standorte']} Standorte, "
+                      f"{st['vorgaenge']} Vorgänge "
+                      f"({st[STATUS[0]]} besteht, {st[STATUS[1]]} wird behoben, "
+                      f"{st[STATUS[2]]} behoben).", "ok")
+                return redirect(url_for("uebersicht", status="alle"))
+    return render_template("import.html")
+
+
+@app.route("/export/<fmt>")
+def export_seite(fmt):
+    stempel = datetime.now().strftime("%Y-%m-%d_%H%M")
+    if fmt == "xlsx":
+        buf = export.excel(db())
+        return send_file(buf, as_attachment=True,
+                         download_name=f"Voltage_Export_{stempel}.xlsx",
+                         mimetype="application/vnd.openxmlformats-officedocument"
+                                  ".spreadsheetml.sheet")
+    if fmt == "csv":
+        buf = export.csv_datei(db())
+        return send_file(buf, as_attachment=True,
+                         download_name=f"Voltage_Export_{stempel}.csv",
+                         mimetype="text/csv")
+    abort(404)
+
+
+@app.route("/export")
+def export_info():
+    return render_template("export.html", db_pfad=DB_PATH)
+
+
+# ---------------------------------------------------------------- Start
+def laeuft_schon():
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(0.5)
+        return s.connect_ex((HOST, PORT)) == 0
+
+
+def main():
+    url = f"http://{HOST}:{PORT}/"
+    if laeuft_schon():
+        print(f"Das Tool läuft bereits – öffne {url}")
+        webbrowser.open(url)
+        return
+    init_db()
+    print(f"Voltage-Tool läuft auf {url}")
+    print("Zum Beenden dieses Fenster schließen (oder Strg+C).")
+    if not os.environ.get("VOLTAGE_NO_BROWSER"):
+        threading.Timer(1.2, lambda: webbrowser.open(url)).start()
+    app.run(host=HOST, port=PORT, debug=False, use_reloader=False)
+
+
+init_db()
+
+if __name__ == "__main__":
+    main()

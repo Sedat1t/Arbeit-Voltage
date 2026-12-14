@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block titel %}Standorte{% endblock %}
+{% block inhalt %}
+<div class="titelzeile">
+  <h1>Standorte</h1>
+  <a class="knopf" href="{{ url_for('standort_neu') }}">+ Neuer Standort</a>
+</div>
+<form class="filterleiste" method="get">
+  <div class="chips">
+    {% for key, label in [('aktiv','Aktiv'),('archiv','Archiviert'),('alle','Alle')] %}
+      <a class="chip {{ 'an' if key == ansicht }}" href="?ansicht={{ key }}{% if q %}&q={{ q|urlencode }}{% endif %}">{{ label }}</a>
+    {% endfor %}
+  </div>
+  <input type="hidden" name="ansicht" value="{{ ansicht }}">
+  <input type="search" name="q" value="{{ q }}" placeholder="Suchen: Standort, Name, Kommentar …">
+</form>
+<p class="leise">{{ standorte|length }} Standorte</p>
+<table class="liste klickbar">
+  <thead><tr><th>Standort</th><th>Name</th><th>Offene Vorgänge</th><th>Vorgänge gesamt</th><th>Kommentar</th></tr></thead>
+  <tbody>
+  {% for s in standorte %}
+    <tr onclick="location.href='{{ url_for('standort_detail', sid=s.id) }}'" class="{{ 'archiviert' if s.archiviert }}">
+      <td><b>{{ s.code }}</b>{% if s.archiviert %} <span class="badge grau">archiviert</span>{% endif %}</td>
+      <td>{{ s.name }}</td>
+      <td>{% if s.offen %}<span class="badge rot">{{ s.offen }} offen</span>{% else %}<span class="leise">–</span>{% endif %}</td>
+      <td>{{ s.gesamt }}</td>
+      <td class="klein">{{ s.kommentar }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

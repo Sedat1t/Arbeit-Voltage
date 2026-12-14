@@ -1,0 +1,6 @@
+{% macro badge(status) -%}
+<span class="badge {{ STATUS_CSS.get(status, '') }}">{{ status }}</span>
+{%- endmacro %}
+{% macro seit(iso) -%}
+{% if iso %}{{ iso|datum }} <span class="leise">({{ iso|tage }})</span>{% else %}<span class="leise">unbekannt</span>{% endif %}
+{%- endmacro %}

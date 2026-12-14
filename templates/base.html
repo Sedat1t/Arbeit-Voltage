@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titel %}Voltage-Tool{% endblock %} · Voltage-Tool</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="kopf">
+  <a class="marke" href="{{ url_for('uebersicht') }}">⚡ Voltage-Tool</a>
+  <nav>
+    {% set ep = request.endpoint %}
+    <a href="{{ url_for('uebersicht') }}" class="{{ 'aktiv' if ep == 'uebersicht' }}">Übersicht</a>
+    <a href="{{ url_for('standorte') }}" class="{{ 'aktiv' if ep in ('standorte','standort_detail','standort_neu') }}">Standorte</a>
+    <a href="{{ url_for('export_info') }}" class="{{ 'aktiv' if ep == 'export_info' }}">Export</a>
+    {% if db_leer %}<a href="{{ url_for('import_seite') }}" class="{{ 'aktiv' if ep == 'import_seite' }}">Import</a>{% endif %}
+  </nav>
+  {% if not db_leer %}<a class="knopf primaer" href="{{ url_for('vorgang_neu') }}">+ Neuer Vorgang</a>{% endif %}
+</header>
+<main>
+  {% for kat, msg in get_flashed_messages(with_categories=true) %}
+    <div class="meldung {{ kat }}">{{ msg }}</div>
+  {% endfor %}
+  {% block inhalt %}{% endblock %}
+</main>
+</body>
+</html>

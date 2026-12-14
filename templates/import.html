@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block titel %}Excel-Import{% endblock %}
+{% block inhalt %}
+<h1>Willkommen – einmaliger Excel-Import</h1>
+<div class="karte">
+<p>Die Datenbank ist noch leer. Wähle deine bisherige Excel-Liste (z. B. <code>Voltage_Projekt.xlsx</code>) aus, um alle Standorte zu übernehmen.</p>
+<ul class="klein">
+  <li><b>Standort, Name, Kommentar</b> → Standort</li>
+  <li><b>Fehlerbild, Ticket, Ticket ID</b> → je ein Vorgang</li>
+  <li><b>Sind die Probleme behoben</b>: „Ja“ → <i>Problem wurde behoben</i>, „Nein“ mit Ticket-ID → <i>Problem wird behoben</i>, sonst → <i>Problem besteht</i></li>
+  <li><b>Update, Beobachtung</b> → erster Eintrag im Verlauf</li>
+</ul>
+<p class="leise klein">Der Import ist nur einmal möglich. Danach pflegst du alles im Tool.</p>
+<form method="post" enctype="multipart/form-data" class="formular">
+  <input type="file" name="datei" accept=".xlsx,.xlsm" required>
+  <div class="aktionen"><button class="knopf primaer">Importieren</button></div>
+</form>
+<hr>
+<p class="klein">Ohne Import starten? <a href="{{ url_for('standort_neu') }}">Ersten Standort direkt anlegen</a>.</p>
+</div>
+{% endblock %}

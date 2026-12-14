@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, seit with context %}
+{% block titel %}{{ v.code }} – Vorgang{% endblock %}
+{% block inhalt %}
+<div class="pfad"><a href="{{ url_for('standort_detail', sid=v.standort_id) }}">{{ v.code }}</a> · {{ v.name }}{% if v.archiviert %} <span class="badge grau">archiviert</span>{% endif %}</div>
+<div class="titelzeile">
+  <h1>{{ v.beschreibung }}</h1>
+  <div>{{ badge(v.status) }}</div>
+</div>
+<p class="leise">Besteht seit: {{ seit(v.seit) }}{% if v.ticket_id %} · Ticket {{ v.ticket_id }}{% endif %}</p>
+
+<div class="spalten">
+  <section>
+    <h2>Status ändern / neuen Stand erfassen</h2>
+    <form method="post" action="{{ url_for('vorgang_status', vid=v.id) }}" class="karte formular">
+      <div class="zweispaltig">
+        <label>Status
+          <select name="status">{% for st in STATUS %}<option {{ 'selected' if st == sf.status }}>{{ st }}</option>{% endfor %}</select>
+        </label>
+        <label>Datum<input type="date" name="datum" value="{{ sf.datum }}" required></label>
+      </div>
+      <label>Kommentar *<textarea name="kommentar" rows="3" required placeholder="Was ist passiert? Was ist der aktuelle Stand?">{{ sf.kommentar }}</textarea></label>
+      <div class="aktionen"><button class="knopf primaer">Speichern</button>
+      <span class="leise klein">Status unverändert lassen = nur neuer Stand</span></div>
+    </form>
+
+    <h2>Vorgang bearbeiten</h2>
+    <form method="post" action="{{ url_for('vorgang_bearbeiten', vid=v.id) }}" class="karte formular">
+      <label>Problem / Fehlerbild *<textarea name="beschreibung" rows="2" required>{{ v.beschreibung }}</textarea></label>
+      <div class="zweispaltig">
+        <label>Besteht seit<input type="date" name="seit" value="{{ v.seit or '' }}"></label>
+        <label>Ticket-ID<input name="ticket_id" value="{{ v.ticket_id }}"></label>
+      </div>
+      <label>Ticket-Info<input name="ticket" value="{{ v.ticket }}"></label>
+      <div class="aktionen"><button class="knopf">Speichern</button></div>
+    </form>
+  </section>
+
+  <section>
+    <h2>Verlauf</h2>
+    <ol class="verlauf">
+    {% for h in historie %}
+      <li class="{{ STATUS_CSS.get(h.status_neu, '') }}">
+        <div class="kopfzeile">
+          <b>{{ h.datum|datum }}</b>
+          {% if h.status_alt is none %}{{ badge(h.status_neu) }}
+          {% elif h.status_alt != h.status_neu %}{{ badge(h.status_alt) }} → {{ badge(h.status_neu) }}
+          {% else %}<span class="leise klein">Stand-Update</span>{% endif %}
+        </div>
+        <div class="kommentar">{{ h.kommentar }}</div>
+      </li>
+    {% endfor %}
+    </ol>
+  </section>
+</div>
+{% endblock %}

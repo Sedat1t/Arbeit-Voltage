@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block titel %}Neuer Vorgang{% endblock %}
+{% block inhalt %}
+<h1>Neuer Vorgang</h1>
+<form method="post" class="karte formular">
+  <label>Standort *
+    <input name="standort" list="standorte" value="{{ d.standort }}" required {{ '' if d.standort else 'autofocus' }} placeholder="Standort-ID eingeben oder auswählen" autocomplete="off">
+    <datalist id="standorte">
+      {% for s in standort_liste %}<option value="{{ s.code }}">{{ s.name }}</option>{% endfor %}
+    </datalist>
+  </label>
+  <label>Problem / Fehlerbild *<textarea name="beschreibung" rows="2" required {{ 'autofocus' if d.standort }}>{{ d.beschreibung }}</textarea></label>
+  <div class="zweispaltig">
+    <label>Status
+      <select name="status">{% for st in STATUS %}<option {{ 'selected' if st == d.status }}>{{ st }}</option>{% endfor %}</select>
+    </label>
+    <label>Besteht seit *<input type="date" name="seit" value="{{ d.seit }}" required></label>
+  </div>
+  <div class="zweispaltig">
+    <label>Ticket-ID<input name="ticket_id" value="{{ d.ticket_id }}" placeholder="z. B. IM0003549759"></label>
+    <label>Ticket-Info<input name="ticket" value="{{ d.ticket }}" placeholder="z. B. Noch kein Ticket"></label>
+  </div>
+  <label>Kommentar (optional)<textarea name="kommentar" rows="2">{{ d.kommentar }}</textarea></label>
+  <div class="aktionen">
+    <button class="knopf primaer">Speichern</button>
+    <button class="knopf" name="weiter" value="1">Speichern &amp; nächsten erfassen</button>
+    <a href="{{ url_for('uebersicht') }}">Abbrechen</a>
+  </div>
+</form>
+{% endblock %}
