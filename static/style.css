@@ -115,3 +115,21 @@ table.kompakt{table-layout:fixed;font-size:14px}
 .eintrag-edit[open] .auf{display:inline}
 .eintrag-edit[open]{order:0}
 .eintrag-edit[open] ~ form.inline{display:none}
+
+/* ---- Batch ---- */
+.reiter{display:flex;gap:4px;border-bottom:1px solid var(--linie);margin:8px 0 16px}
+.reiter a{padding:8px 16px;color:var(--leise);border-bottom:2px solid transparent;margin-bottom:-1px}
+.reiter a.an{color:var(--text);border-bottom-color:var(--akzent);font-weight:600}
+.reiter a:hover{text-decoration:none;color:var(--text)}
+.batch-form{max-width:none}
+.batch-form > label, .batch-form > .zweispaltig, .batch-form > p{max-width:820px}
+.batch-tabelle thead{top:58px}
+.batch-summe{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:18px 0 10px}
+.batch-summe .knopf{margin-left:auto}
+.klein-knopf{padding:4px 10px;font-size:13px}
+.rot-text{color:var(--rot)}.gelb-text{color:var(--gelb)}.gruen-text{color:var(--gruen)}
+.kompakt tr.erledigt td{color:var(--leise)}
+.formular label.checkbox{display:flex;gap:8px;align-items:center;font-weight:400;color:var(--text);font-size:14px}
+.formular label.checkbox input{width:auto;margin:0}
+.vorschau-aktionen{margin-top:12px}
+.vorschau tr.fehlerzeile td{background:#fff5f5}

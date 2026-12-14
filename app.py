@@ -13,6 +13,7 @@ from datetime import date, datetime
 from flask import (Flask, abort, flash, g, redirect, render_template, request,
                    send_file, url_for)
 
+import batch
 import export
 import importer
 
@@ -515,6 +516,134 @@ def verlauf_loeschen(hid):
         db().commit()
         flash("Eintrag aus dem Verlauf gelöscht.", "ok")
     return redirect(url_for("vorgang_detail", vid=h["vorgang_id"]))
+
+
+# ---------------------------------------------------------------- Batch
+@app.route("/batch", methods=["GET", "POST"])
+def batch_seite():
+    modus = request.values.get("modus", "suche")
+    if modus not in ("suche", "erfassen"):
+        modus = "suche"
+    if modus == "erfassen":
+        return batch_erfassen()
+    return batch_suche()
+
+
+def batch_suche():
+    text = request.form.get("ids", "") if request.method == "POST" else ""
+    ergebnis = None
+    if request.method == "POST":
+        ids = batch.ids_aus_text(text)
+        gefunden, fehlend, standort_ids = [], [], []
+        for code in ids:
+            s = db().execute("SELECT * FROM standort WHERE code=? COLLATE NOCASE",
+                             (code,)).fetchone()
+            if s is None:
+                fehlend.append(code)
+                continue
+            if s["id"] in standort_ids:
+                continue
+            standort_ids.append(s["id"])
+            vorgaenge = db().execute(
+                VORGANG_LISTE_SQL + f" WHERE v.standort_id=? "
+                f"ORDER BY {STATUS_ORDER}, v.seit IS NULL, v.seit, v.id",
+                (s["id"],)).fetchall()
+            gefunden.append({"s": s, "vorgaenge": vorgaenge,
+                             "offen": sum(v["status"] in OFFEN for v in vorgaenge)})
+        ergebnis = {"gesucht": len(ids), "gefunden": gefunden, "fehlend": fehlend,
+                    "offen": sum(g["offen"] > 0 for g in gefunden)}
+    return render_template("batch.html", modus="suche", text=text, ergebnis=ergebnis)
+
+
+def batch_erfassen():
+    f = request.form
+    d = {
+        "zeilen": f.get("zeilen", request.args.get("ids", "").replace(",", "\n")),
+        "beschreibung": f.get("beschreibung", "").strip(),
+        "status": f.get("status", STATUS[0]),
+        "seit": f.get("seit", heute()),
+        "ticket": f.get("ticket", "").strip(),
+        "kommentar": f.get("kommentar", "").strip(),
+        "neu_anlegen": bool(f.get("neu_anlegen")),
+    }
+    vorschau = None
+    if request.method == "POST":
+        seit = parse_datum(d["seit"])
+        allg_fehler = None
+        if d["status"] not in STATUS:
+            allg_fehler = "Ungültiger Status."
+        elif not seit:
+            allg_fehler = "Bitte ein gültiges Datum für „Besteht seit“ angeben."
+        vorschau = []
+        codes_in_liste = set()
+        for nr, code, problem, ticket_id in batch.zeilen_aus_text(d["zeilen"]):
+            z = {"nr": nr, "code": code, "problem": problem or d["beschreibung"],
+                 "ticket_id": ticket_id, "fehler": None, "hinweise": [],
+                 "standort": None}
+            s = db().execute("SELECT * FROM standort WHERE code=? COLLATE NOCASE",
+                             (code,)).fetchone()
+            if s is None:
+                if d["neu_anlegen"]:
+                    z["hinweise"].append("Standort wird neu angelegt")
+                else:
+                    z["fehler"] = "Standort unbekannt"
+            elif s["archiviert"]:
+                z["fehler"] = "Standort ist archiviert"
+            else:
+                z["standort"] = s
+                z["code"] = s["code"]
+                offen = db().execute(
+                    "SELECT beschreibung FROM vorgang WHERE standort_id=? AND status IN "
+                    "('Problem besteht','Problem wird behoben')", (s["id"],)).fetchall()
+                if offen:
+                    z["hinweise"].append(
+                        ("hat schon einen offenen Vorgang: " if len(offen) == 1
+                         else f"hat schon {len(offen)} offene Vorgänge: ")
+                        + ", ".join(o["beschreibung"] for o in offen))
+            if not z["fehler"] and not z["problem"]:
+                z["fehler"] = "kein Problem angegeben"
+            if not z["fehler"] and code.upper() in codes_in_liste:
+                z["hinweise"].append("steht mehrfach in der Liste")
+            codes_in_liste.add(code.upper())
+            vorschau.append(z)
+
+        gueltig = [z for z in vorschau if not z["fehler"]]
+        if allg_fehler:
+            flash(allg_fehler, "fehler")
+        elif not vorschau:
+            flash("Bitte mindestens eine Zeile mit Standort-ID eingeben.", "fehler")
+        elif f.get("aktion") == "speichern":
+            if not gueltig:
+                flash("Keine gültigen Zeilen – es wurde nichts angelegt.", "fehler")
+            else:
+                for z in gueltig:
+                    sid = z["standort"]["id"] if z["standort"] else None
+                    if sid is None:
+                        vorhanden = db().execute(
+                            "SELECT id FROM standort WHERE code=? COLLATE NOCASE",
+                            (z["code"],)).fetchone()
+                        sid = vorhanden["id"] if vorhanden else db().execute(
+                            "INSERT INTO standort(code,angelegt_am) VALUES (?,?)",
+                            (z["code"], jetzt())).lastrowid
+                    vid = db().execute(
+                        "INSERT INTO vorgang(standort_id,beschreibung,ticket,ticket_id,"
+                        "status,seit,angelegt_am) VALUES (?,?,?,?,?,?,?)",
+                        (sid, z["problem"], d["ticket"], z["ticket_id"], d["status"],
+                         seit, jetzt())).lastrowid
+                    kommentar = "Vorgang angelegt (Batch)"
+                    if d["kommentar"]:
+                        kommentar += ": " + d["kommentar"]
+                    db().execute(
+                        "INSERT INTO historie(vorgang_id,datum,status_alt,status_neu,"
+                        "kommentar,erfasst_am) VALUES (?,?,?,?,?,?)",
+                        (vid, seit, None, d["status"], kommentar, jetzt()))
+                db().commit()
+                uebersprungen = len(vorschau) - len(gueltig)
+                flash(f"{len(gueltig)} Vorgänge angelegt."
+                      + (f" {uebersprungen} Zeilen mit Fehler übersprungen."
+                         if uebersprungen else ""), "ok")
+                return redirect(url_for("uebersicht"))
+    return render_template("batch.html", modus="erfassen", d=d, vorschau=vorschau)
 
 
 # ---------------------------------------------------------------- Import / Export

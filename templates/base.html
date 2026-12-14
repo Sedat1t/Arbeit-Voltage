@@ -13,6 +13,7 @@
     {% set ep = request.endpoint %}
     <a href="{{ url_for('uebersicht') }}" class="{{ 'aktiv' if ep == 'uebersicht' }}">Übersicht</a>
     <a href="{{ url_for('standorte') }}" class="{{ 'aktiv' if ep in ('standorte','standort_detail','standort_neu') }}">Standorte</a>
+    <a href="{{ url_for('batch_seite') }}" class="{{ 'aktiv' if ep == 'batch_seite' }}">Batch</a>
     <a href="{{ url_for('export_info') }}" class="{{ 'aktiv' if ep == 'export_info' }}">Export</a>
     {% if db_leer %}<a href="{{ url_for('import_seite') }}" class="{{ 'aktiv' if ep == 'import_seite' }}">Import</a>{% endif %}
   </nav>

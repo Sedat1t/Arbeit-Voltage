@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, seit with context %}
+{% block titel %}Batch{% endblock %}
+{% block inhalt %}
+<div class="titelzeile"><h1>Batch</h1></div>
+<div class="reiter">
+  <a href="{{ url_for('batch_seite', modus='suche') }}" class="{{ 'an' if modus == 'suche' }}">Mehrere Standorte suchen</a>
+  <a href="{{ url_for('batch_seite', modus='erfassen') }}" class="{{ 'an' if modus == 'erfassen' }}">Mehrere Vorgänge anlegen</a>
+</div>
+
+{% if modus == 'suche' %}
+<form method="post" class="karte formular">
+  <input type="hidden" name="modus" value="suche">
+  <label>Standort-IDs
+    <textarea name="ids" rows="6" required autofocus placeholder="Eine oder mehrere IDs einfügen, z. B. aus Excel oder einer E-Mail:&#10;KY0563&#10;BY0277, LY2044; DO0837">{{ text }}</textarea>
+  </label>
+  <p class="leise klein">Getrennt durch Zeilenumbruch, Leerzeichen, Komma oder Semikolon. Groß-/Kleinschreibung egal.</p>
+  <div class="aktionen"><button class="knopf primaer">Suchen</button></div>
+</form>
+
+{% if ergebnis %}
+<p class="batch-summe">
+  <b>{{ ergebnis.gesucht }}</b> gesucht ·
+  <b>{{ ergebnis.gefunden|length }}</b> gefunden ·
+  <b class="rot-text">{{ ergebnis.offen }}</b> davon mit offenem Problem
+  {% if ergebnis.fehlend %} · <b class="rot-text">{{ ergebnis.fehlend|length }}</b> nicht gefunden{% endif %}
+  {% if ergebnis.gefunden %}
+  <a class="knopf klein-knopf" href="{{ url_for('batch_seite', modus='erfassen', ids=ergebnis.gefunden|map(attribute='s')|map(attribute='code')|join(',')) }}">Gefundene in „Mehrere Vorgänge anlegen“ übernehmen</a>
+  {% endif %}
+</p>
+{% if ergebnis.fehlend %}
+<div class="meldung fehler">Nicht gefunden: {{ ergebnis.fehlend|join(', ') }}</div>
+{% endif %}
+
+{% if ergebnis.gefunden %}
+<table class="liste kompakt klickbar batch-tabelle">
+  <colgroup><col class="c-standort"><col class="c-problem"><col class="c-status"><col class="c-seit"><col class="c-stand"><col class="c-ticket"></colgroup>
+  <thead><tr><th>Standort</th><th>Problem</th><th>Status</th><th>Seit</th><th>Aktueller Stand</th><th>Ticket</th></tr></thead>
+  <tbody>
+  {% for g in ergebnis.gefunden %}
+    {% set s = g.s %}
+    {% if not g.vorgaenge %}
+    <tr onclick="location.href='{{ url_for('standort_detail', sid=s.id) }}'">
+      <td class="eng"><b>{{ s.code }}</b> <span class="leise">{{ s.name|kurzname(s.code) }}</span>{% if s.archiviert %} <span class="badge grau">archiviert</span>{% endif %}</td>
+      <td colspan="5" class="leise">keine Vorgänge</td>
+    </tr>
+    {% endif %}
+    {% for v in g.vorgaenge %}
+    <tr class="zeile-{{ STATUS_CSS.get(v.status) }} {{ 'erledigt' if v.status not in STATUS[:2] }}" onclick="location.href='{{ url_for('vorgang_detail', vid=v.id) }}'">
+      <td class="eng" title="{{ s.code }} · {{ s.name }}">{% if loop.first %}<b>{{ s.code }}</b> <span class="leise">{{ s.name|kurzname(s.code) }}</span>{% if s.archiviert %} <span class="badge grau">archiviert</span>{% endif %}{% endif %}</td>
+      <td class="eng" title="{{ v.beschreibung }}">{{ v.beschreibung }}</td>
+      <td><span class="badge klein-badge {{ STATUS_CSS.get(v.status) }}">{{ v.status|replace('Problem ', '') }}</span></td>
+      <td class="zahl" {% if v.seit %}title="seit {{ v.seit|datum }}"{% endif %}>{% if v.seit %}{{ v.seit|tage_kurz }} T{% else %}<span class="leise">–</span>{% endif %}</td>
+      <td title="{{ v.letzt_datum|datum }}: {{ v.letzt_kommentar }}"><div class="stand2"><span class="stand-datum">{{ v.letzt_datum|datum }}</span> {{ (v.letzt_kommentar|ohne_import) or 'aus Excel importiert' }}</div></td>
+      <td class="ticket eng" title="{{ v.ticket_id }}">{{ v.ticket_id }}</td>
+    </tr>
+    {% endfor %}
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endif %}
+
+{% else %}
+<form method="post" class="karte formular batch-form">
+  <input type="hidden" name="modus" value="erfassen">
+  <label>Zeilen *
+    <textarea name="zeilen" rows="8" required autofocus placeholder="Je Zeile ein Vorgang. Direkt aus Excel kopieren (Spalten mit Tab) oder mit ; trennen:&#10;KY0563&#10;BY0277;Spannung bei 47 V&#10;LY2044;Schwankungen;IM0003549759">{{ d.zeilen }}</textarea>
+  </label>
+  <p class="leise klein">Format je Zeile: <code>Standort-ID</code> · optional <code>Problem</code> · optional <code>Ticket-ID</code>. Fehlt das Problem in der Zeile, gilt das Problem unten für alle.</p>
+  <label>Problem für alle Zeilen ohne eigenes Problem<input name="beschreibung" value="{{ d.beschreibung }}" placeholder="z. B. Voltage"></label>
+  <div class="zweispaltig">
+    <label>Status
+      <select name="status">{% for st in STATUS %}<option {{ 'selected' if st == d.status }}>{{ st }}</option>{% endfor %}</select>
+    </label>
+    <label>Besteht seit *<input type="date" name="seit" value="{{ d.seit }}" required></label>
+  </div>
+  <div class="zweispaltig">
+    <label>Ticket-Info (für alle)<input name="ticket" value="{{ d.ticket }}" placeholder="z. B. Noch kein Ticket"></label>
+    <label>Kommentar (für alle, optional)<input name="kommentar" value="{{ d.kommentar }}"></label>
+  </div>
+  <label class="checkbox"><input type="checkbox" name="neu_anlegen" value="1" {{ 'checked' if d.neu_anlegen }}> Unbekannte Standort-IDs als neue Standorte anlegen</label>
+  <div class="aktionen">
+    <button class="knopf primaer" name="aktion" value="pruefen">Prüfen</button>
+    <span class="leise klein">Zuerst wird eine Vorschau gezeigt – gespeichert wird erst nach Bestätigung.</span>
+  </div>
+
+{% if vorschau %}
+  {% set ok = vorschau|rejectattr('fehler')|list %}
+  <h2>Vorschau</h2>
+  <table class="liste kompakt vorschau batch-tabelle">
+    <thead><tr><th style="width:56px">Zeile</th><th style="width:22%">Standort</th><th>Problem</th><th style="width:130px">Ticket-ID</th><th style="width:34%">Prüfung</th></tr></thead>
+    <tbody>
+    {% for z in vorschau %}
+      <tr class="{{ 'zeile-rot fehlerzeile' if z.fehler else ('zeile-gelb' if z.hinweise else 'zeile-gruen') }}">
+        <td class="leise">{{ z.nr }}</td>
+        <td class="eng"><b>{{ z.code }}</b> {% if z.standort %}<span class="leise">{{ z.standort.name|kurzname(z.standort.code) }}</span>{% endif %}</td>
+        <td class="eng" title="{{ z.problem }}">{{ z.problem or '–' }}</td>
+        <td class="ticket">{{ z.ticket_id }}</td>
+        <td>{% if z.fehler %}<b class="rot-text">Wird übersprungen: {{ z.fehler }}</b>{% elif z.hinweise %}<span class="gelb-text">{{ z.hinweise|join(' · ') }}</span>{% else %}<span class="gruen-text">OK</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <div class="aktionen vorschau-aktionen">
+    {% if ok %}
+    <button class="knopf primaer" name="aktion" value="speichern">{{ ok|length }} Vorgänge anlegen</button>
+    {% endif %}
+    {% if ok|length < vorschau|length %}<span class="leise klein">{{ vorschau|length - ok|length }} Zeilen mit Fehler werden übersprungen. Korrigiere sie oben und klicke erneut auf „Prüfen“.</span>{% endif %}
+  </div>
+{% endif %}
+</form>
+{% endif %}
+{% endblock %}
