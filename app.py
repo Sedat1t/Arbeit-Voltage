@@ -164,9 +164,37 @@ def f_tage(iso):
     return "1 Tag" if n == 1 else f"{n} Tage"
 
 
+@app.template_filter("tage_kurz")
+def f_tage_kurz(iso):
+    """Alter in Tagen als Zahl (für kompakte Spalten)."""
+    try:
+        return max(0, (date.today() - date.fromisoformat(iso[:10])).days)
+    except (TypeError, ValueError):
+        return None
+
+
+IMPORT_HINWEIS = "(aus Excel importiert)"
+
+
+@app.template_filter("ohne_import")
+def f_ohne_import(text):
+    return (text or "").replace(IMPORT_HINWEIS, "").strip()
+
+
+@app.template_filter("kurzname")
+def f_kurzname(name, code):
+    """'Köln 211 - KY0563' -> 'Köln 211' (die ID steht ohnehin daneben)."""
+    name = (name or "").strip()
+    endung = f" - {code}".lower()
+    if code and name.lower().endswith(endung):
+        name = name[: -len(endung)].strip()
+    return name
+
+
 @app.context_processor
 def globals_():
     return {"STATUS": STATUS, "STATUS_CSS": STATUS_CSS, "heute": heute(),
+            "IMPORT_HINWEIS": IMPORT_HINWEIS,
             "db_leer": ist_leer()}
 
 
@@ -188,7 +216,8 @@ def uebersicht():
         sql += (" AND (s.code LIKE ? OR s.name LIKE ? OR v.beschreibung LIKE ?"
                 " OR v.ticket_id LIKE ?)")
         params += [f"%{q}%"] * 4
-    sql += f" ORDER BY {STATUS_ORDER}, s.code, v.id"
+    # Schlimmste zuerst, innerhalb eines Status die ältesten oben, unbekanntes Datum zuletzt
+    sql += f" ORDER BY {STATUS_ORDER}, v.seit IS NULL, v.seit, s.code, v.id"
     vorgaenge = db().execute(sql, params).fetchall()
 
     zahlen = {s: 0 for s in STATUS}

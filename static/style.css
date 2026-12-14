@@ -69,3 +69,32 @@ table.liste{width:100%;border-collapse:collapse;background:var(--karte);border:1
 .karte.export:hover{border-color:var(--akzent);text-decoration:none}
 code{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:13px;word-break:break-all}
 @media (max-width:900px){.spalten,.exportkarten,.zweispaltig{grid-template-columns:1fr}.kopf{flex-wrap:wrap}}
+
+/* ---- Übersicht kompakt: mehr auf einen Blick ---- */
+.filterleiste.klebend{position:sticky;top:58px;z-index:4;background:var(--bg);height:50px;padding:0;margin:-8px 0 0;flex-wrap:nowrap}
+.filterleiste.klebend input[type=search]{padding:5px 10px}
+.chip .punkt{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.chip-besteht .punkt{background:var(--rot)}.chip-wird .punkt{background:#f59e0b}.chip-behoben .punkt{background:var(--gruen)}
+.zusatz{margin:2px 0 8px}
+.frisch-legende,.frisch{color:var(--akzent);font-size:11px}
+table.kompakt{table-layout:fixed;font-size:14px}
+.kompakt thead{position:sticky;top:108px;z-index:3}
+.kompakt th{padding:6px 10px;background:#eef2f6}
+.kompakt td{padding:5px 10px;line-height:1.35}
+.kompakt td.eng{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kompakt tbody tr:nth-child(even){background:#fafbfc}
+.kompakt tbody tr td:first-child{border-left:4px solid transparent}
+.kompakt tr.zeile-rot td:first-child{border-left-color:var(--rot)}
+.kompakt tr.zeile-gelb td:first-child{border-left-color:#f59e0b}
+.kompakt tr.zeile-gruen td:first-child{border-left-color:var(--gruen)}
+.kompakt .c-standort{width:22%}.kompakt .c-problem{width:17%}.kompakt .c-status{width:110px}
+.kompakt .c-seit{width:62px}.kompakt .c-stand{width:auto}.kompakt .c-ticket{width:118px}
+.kompakt td.zahl{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kompakt th:nth-child(4){text-align:right}
+.klein-badge{font-size:11px;padding:1px 7px}
+.stand2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.stand-datum{color:var(--leise);font-size:12px;margin-right:4px;font-variant-numeric:tabular-nums}
+.frisch-datum{color:var(--akzent);font-weight:600}
+.ticket{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;color:var(--leise)}
+.liste.kompakt{overflow:visible}
+.liste.kompakt{border-collapse:separate;border-spacing:0}

@@ -1,39 +1,39 @@
 {% extends "base.html" %}
-{% from "_macros.html" import badge, seit with context %}
 {% block titel %}Übersicht{% endblock %}
 {% block inhalt %}
-<div class="kennzahlen">
-  <a class="kz rot" href="?status=besteht"><b>{{ zahlen.besteht }}</b>Problem besteht</a>
-  <a class="kz gelb" href="?status=wird"><b>{{ zahlen.wird }}</b>Wird behoben</a>
-  <a class="kz gruen" href="?status=behoben"><b>{{ zahlen.behoben }}</b>Behoben</a>
-</div>
-
-<form class="filterleiste" method="get">
+<form class="filterleiste klebend" method="get">
   <div class="chips">
     {% for key, (label, _) in FILTER.items() %}
-      <a class="chip {{ 'an' if key == fkey }}" href="?status={{ key }}{% if q %}&q={{ q|urlencode }}{% endif %}">{{ label }} <span>{{ zahlen[key] }}</span></a>
+      <a class="chip {{ 'an' if key == fkey }} chip-{{ key }}" href="?status={{ key }}{% if q %}&q={{ q|urlencode }}{% endif %}">{% if key in ('besteht','wird','behoben') %}<i class="punkt"></i>{% endif %}{{ label }} <span>{{ zahlen[key] }}</span></a>
     {% endfor %}
   </div>
-  <input type="hidden" name="status" value="{{ fkey }}">
   <input type="search" name="q" value="{{ q }}" placeholder="Suchen: Standort, Name, Problem, Ticket-ID …">
+  <input type="hidden" name="status" value="{{ fkey }}">
 </form>
 
-<p class="leise">{{ vorgaenge|length }} Vorgänge{% if fkey == 'offen' %} an {{ standorte_offen }} Standorten{% endif %} · archivierte Standorte ausgeblendet</p>
+<p class="leise klein zusatz">{{ vorgaenge|length }} Vorgänge{% if fkey == 'offen' %} an {{ standorte_offen }} Standorten{% endif %} · sortiert: schlimmste und älteste zuerst · <span class="frisch-legende">●</span> = in den letzten 7 Tagen aktualisiert · archivierte Standorte ausgeblendet</p>
 
 {% if vorgaenge %}
-<table class="liste klickbar">
+<table class="liste kompakt klickbar">
+  <colgroup><col class="c-standort"><col class="c-problem"><col class="c-status"><col class="c-seit"><col class="c-stand"><col class="c-ticket"></colgroup>
   <thead><tr>
-    <th>Standort</th><th>Problem</th><th>Status</th><th>Besteht seit</th><th>Aktueller Stand</th><th>Ticket-ID</th>
+    <th>Standort</th><th>Problem</th><th>Status</th><th title="Besteht seit (Tage)">Seit</th><th>Aktueller Stand</th><th>Ticket</th>
   </tr></thead>
   <tbody>
   {% for v in vorgaenge %}
-    <tr onclick="location.href='{{ url_for('vorgang_detail', vid=v.id) }}'">
-      <td><a href="{{ url_for('standort_detail', sid=v.standort_id) }}" onclick="event.stopPropagation()"><b>{{ v.code }}</b></a><div class="leise klein">{{ v.name }}</div></td>
-      <td>{{ v.beschreibung }}</td>
-      <td>{{ badge(v.status) }}</td>
-      <td class="nowrap">{{ seit(v.seit) }}</td>
-      <td><span class="leise klein">{{ v.letzt_datum|datum }}</span><div class="stand">{{ v.letzt_kommentar }}</div></td>
-      <td class="klein">{{ v.ticket_id }}</td>
+    {% set kommentar = v.letzt_kommentar|ohne_import %}
+    {% set alter = v.letzt_datum|tage_kurz %}
+    {% set frisch = alter is not none and alter <= 7 and kommentar and not (v.letzt_kommentar or '').endswith(IMPORT_HINWEIS) %}
+    <tr class="zeile-{{ STATUS_CSS.get(v.status) }}" onclick="location.href='{{ url_for('vorgang_detail', vid=v.id) }}'">
+      <td class="eng" title="{{ v.code }} · {{ v.name }}"><a href="{{ url_for('standort_detail', sid=v.standort_id) }}" onclick="event.stopPropagation()"><b>{{ v.code }}</b></a> <span class="leise">{{ v.name|kurzname(v.code) }}</span></td>
+      <td class="eng" title="{{ v.beschreibung }}">{{ v.beschreibung }}</td>
+      <td><span class="badge klein-badge {{ STATUS_CSS.get(v.status) }}">{{ v.status|replace('Problem ', '') }}</span></td>
+      <td class="zahl" {% if v.seit %}title="seit {{ v.seit|datum }}"{% endif %}>{% if v.seit %}{{ v.seit|tage_kurz }} T{% else %}<span class="leise">–</span>{% endif %}</td>
+      <td title="{{ v.letzt_datum|datum }}: {{ v.letzt_kommentar }}">
+        <div class="stand2">{% if frisch %}<span class="frisch">●</span> {% endif %}<span class="stand-datum {{ 'frisch-datum' if frisch }}">{{ v.letzt_datum|datum }}</span>
+        {% if kommentar %}{{ kommentar }}{% else %}<span class="leise">aus Excel importiert</span>{% endif %}</div>
+      </td>
+      <td class="ticket eng" title="{{ v.ticket_id }}">{{ v.ticket_id }}</td>
     </tr>
   {% endfor %}
   </tbody>
