@@ -1,6 +1,12 @@
 {% extends "base.html" %}
 {% block titel %}Übersicht{% endblock %}
 {% block inhalt %}
+<div class="kennzahlen">
+  <a class="kz rot" href="?status=besteht"><b>{{ zahlen.besteht }}</b>Problem besteht</a>
+  <a class="kz gelb" href="?status=wird"><b>{{ zahlen.wird }}</b>Wird behoben</a>
+  <a class="kz gruen" href="?status=behoben"><b>{{ zahlen.behoben }}</b>Behoben</a>
+</div>
+
 <form class="filterleiste klebend" method="get">
   <div class="chips">
     {% for key, (label, _) in FILTER.items() %}
