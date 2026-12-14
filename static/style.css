@@ -133,3 +133,5 @@ table.kompakt{table-layout:fixed;font-size:14px}
 .formular label.checkbox input{width:auto;margin:0}
 .vorschau-aktionen{margin-top:12px}
 .vorschau tr.fehlerzeile td{background:#fff5f5}
+.import-regeln{margin-top:12px}.import-regeln summary{cursor:pointer;color:var(--akzent)}
+.fuss{text-align:center;color:#94a3b8;font-size:12px;padding:0 0 18px}

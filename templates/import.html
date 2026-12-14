@@ -1,21 +1,61 @@
 {% extends "base.html" %}
 {% block titel %}Excel-Import{% endblock %}
 {% block inhalt %}
-<h1>Willkommen – einmaliger Excel-Import</h1>
+<h1>Excel-Import</h1>
+{% if db_leer %}<p class="leise">Die Datenbank ist noch leer. Wähle deine bisherige Excel-Liste (z. B. <code>Voltage_Projekt.xlsx</code>), um alle Standorte zu übernehmen.</p>{% endif %}
+
 <div class="karte">
-<p>Die Datenbank ist noch leer. Wähle deine bisherige Excel-Liste (z. B. <code>Voltage_Projekt.xlsx</code>) aus, um alle Standorte zu übernehmen.</p>
-<ul class="klein">
-  <li><b>Standort, Name, Kommentar</b> → Standort</li>
-  <li><b>Fehlerbild, Ticket, Ticket ID</b> → je ein Vorgang</li>
-  <li><b>Sind die Probleme behoben</b>: „Ja“ → <i>Problem wurde behoben</i>, „Nein“ mit Ticket-ID → <i>Problem wird behoben</i>, sonst → <i>Problem besteht</i></li>
-  <li><b>Update, Beobachtung</b> → erster Eintrag im Verlauf</li>
-</ul>
-<p class="leise klein">Der Import ist nur einmal möglich. Danach pflegst du alles im Tool.</p>
 <form method="post" enctype="multipart/form-data" class="formular">
-  <input type="file" name="datei" accept=".xlsx,.xlsm" required>
-  <div class="aktionen"><button class="knopf primaer">Importieren</button></div>
+  <label>Excel-Datei (.xlsx)<input type="file" name="datei" accept=".xlsx,.xlsm" required></label>
+  <div class="aktionen"><button class="knopf {{ '' if plan else 'primaer' }}">Einlesen &amp; prüfen</button>
+  <span class="leise klein">Es wird noch nichts gespeichert – zuerst kommt eine Vorschau.</span></div>
 </form>
-<hr>
-<p class="klein">Ohne Import starten? <a href="{{ url_for('standort_neu') }}">Ersten Standort direkt anlegen</a>.</p>
+<details class="klein import-regeln">
+  <summary>So wird die Excel übernommen</summary>
+  <ul>
+    <li><b>Standort, Name, Kommentar</b> → Standort</li>
+    <li><b>Fehlerbild, Ticket, Ticket ID</b> → je ein Vorgang</li>
+    <li><b>Sind die Probleme behoben</b>: „Ja“ → <i>Problem wurde behoben</i>, „Nein“ mit Ticket-ID → <i>Problem wird behoben</i>, sonst → <i>Problem besteht</i></li>
+    <li><b>Update, Beobachtung</b> → erster Eintrag im Verlauf</li>
+    <li><b>Nur Neues wird ergänzt:</b> Neue Standorte und neue Vorgänge werden angelegt. Hat ein Standort schon einen Vorgang mit gleichem Fehlerbild, wird die Zeile übersprungen. Bestehende Standorte, Vorgänge und Verläufe bleiben unverändert.</li>
+  </ul>
+</details>
+{% if db_leer %}<p class="klein">Ohne Import starten? <a href="{{ url_for('standort_neu') }}">Ersten Standort direkt anlegen</a>.</p>{% endif %}
 </div>
+
+{% if plan %}
+<h2>Vorschau: {{ dateiname }}</h2>
+<p class="batch-summe">
+  <b>{{ zusammen.zeilen }}</b> Zeilen ·
+  <b class="gruen-text">{{ zusammen.standorte }}</b> neue Standorte ·
+  <b class="gruen-text">{{ zusammen.vorgaenge }}</b> neue Vorgänge ·
+  <b>{{ zusammen.uebersprungen }}</b> werden übersprungen
+</p>
+<form method="post">
+  <input type="hidden" name="aktion" value="importieren">
+  <input type="hidden" name="zeilen_json" value="{{ zeilen_json }}">
+  <div class="aktionen" style="margin-bottom:12px">
+    {% if zusammen.vorgaenge %}
+    <button class="knopf primaer">{{ zusammen.vorgaenge }} Vorgänge importieren</button>
+    {% else %}
+    <span class="meldung info" style="margin:0">Nichts Neues in dieser Datei – alles ist schon vorhanden.</span>
+    {% endif %}
+    <a href="{{ url_for('import_seite') }}">Abbrechen</a>
+  </div>
+</form>
+<table class="liste kompakt vorschau batch-tabelle">
+  <thead><tr><th style="width:56px">Zeile</th><th style="width:24%">Standort</th><th>Fehlerbild</th><th style="width:110px">Status</th><th style="width:30%">Ergebnis</th></tr></thead>
+  <tbody>
+  {% for p in plan %}
+    <tr class="{{ 'zeile-gruen' if p.aktion == 'vorgang' else 'erledigt' }}">
+      <td class="leise">{{ p.r.nr }}</td>
+      <td class="eng" title="{{ p.code }} · {{ p.name }}"><b>{{ p.code }}</b> <span class="leise">{{ p.name|kurzname(p.code) }}</span></td>
+      <td class="eng" title="{{ p.beschreibung }}">{{ p.beschreibung }}</td>
+      <td><span class="badge klein-badge {{ STATUS_CSS.get(p.status) }}">{{ p.status|replace('Problem ', '') }}</span></td>
+      <td>{% if p.aktion == 'vorgang' %}<span class="gruen-text">{{ 'Neuer Standort + Vorgang' if p.standort_neu else 'Neuer Vorgang' }}</span>{% else %}<span class="leise">Übersprungen: {{ p.grund }}</span>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
 {% endblock %}

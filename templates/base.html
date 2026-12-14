@@ -15,7 +15,7 @@
     <a href="{{ url_for('standorte') }}" class="{{ 'aktiv' if ep in ('standorte','standort_detail','standort_neu') }}">Standorte</a>
     <a href="{{ url_for('batch_seite') }}" class="{{ 'aktiv' if ep == 'batch_seite' }}">Batch</a>
     <a href="{{ url_for('export_info') }}" class="{{ 'aktiv' if ep == 'export_info' }}">Export</a>
-    {% if db_leer %}<a href="{{ url_for('import_seite') }}" class="{{ 'aktiv' if ep == 'import_seite' }}">Import</a>{% endif %}
+    <a href="{{ url_for('import_seite') }}" class="{{ 'aktiv' if ep == 'import_seite' }}">Import</a>
   </nav>
   {% if not db_leer %}<a class="knopf primaer" href="{{ url_for('vorgang_neu') }}">+ Neuer Vorgang</a>{% endif %}
 </header>
@@ -25,5 +25,6 @@
   {% endfor %}
   {% block inhalt %}{% endblock %}
 </main>
+<footer class="fuss">Voltage-Tool · Version {{ APP_VERSION }}</footer>
 </body>
 </html>

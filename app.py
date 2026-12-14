@@ -3,10 +3,14 @@
 Start: start.bat (Windows) oder `python app.py`.
 Alle Daten liegen in daten.db im selben Ordner.
 """
+import json
 import os
 import socket
 import sqlite3
+import sys
 import threading
+import time
+import urllib.request
 import webbrowser
 from datetime import date, datetime
 
@@ -20,6 +24,7 @@ import importer
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE, "daten.db")
 HOST, PORT = "127.0.0.1", 5055
+APP_VERSION = "1.5"  # bei jeder Änderung erhöhen: alte laufende Fenster werden dann ersetzt
 
 STATUS = ["Problem besteht", "Problem wird behoben", "Problem wurde behoben"]
 OFFEN = STATUS[:2]
@@ -200,7 +205,7 @@ def f_kurzname(name, code):
 @app.context_processor
 def globals_():
     return {"STATUS": STATUS, "STATUS_CSS": STATUS_CSS, "heute": heute(),
-            "IMPORT_HINWEIS": IMPORT_HINWEIS,
+            "IMPORT_HINWEIS": IMPORT_HINWEIS, "APP_VERSION": APP_VERSION,
             "db_leer": ist_leer()}
 
 
@@ -649,28 +654,51 @@ def batch_erfassen():
 # ---------------------------------------------------------------- Import / Export
 @app.route("/import", methods=["GET", "POST"])
 def import_seite():
-    if not ist_leer():
-        flash("Der Excel-Import ist nur einmalig in eine leere Datenbank möglich.",
-              "fehler")
-        return redirect(url_for("uebersicht"))
+    """Excel einlesen -> Vorschau -> bestätigen. Nur Neues wird ergänzt."""
+    if request.method == "POST" and request.form.get("aktion") == "importieren":
+        try:
+            zeilen = json.loads(request.form.get("zeilen_json", "[]"))
+        except ValueError:
+            zeilen = []
+        if not zeilen:
+            flash("Die Vorschau ist abgelaufen – bitte die Datei erneut wählen.", "fehler")
+            return redirect(url_for("import_seite"))
+        plan = importer.plane(db(), zeilen, STATUS)
+        st = importer.ausfuehren(db(), plan, jetzt(), heute(), STATUS)
+        db().commit()
+        flash(f"Import fertig: {st['standorte']} neue Standorte, "
+              f"{st['vorgaenge']} neue Vorgänge "
+              f"({st[STATUS[0]]} besteht, {st[STATUS[1]]} wird behoben, "
+              f"{st[STATUS[2]]} behoben), {st['uebersprungen']} Zeilen übersprungen.",
+              "ok")
+        return redirect(url_for("uebersicht", status="alle"))
+
+    plan, zeilen, dateiname = None, None, ""
     if request.method == "POST":
         datei = request.files.get("datei")
         if not datei or not datei.filename.lower().endswith((".xlsx", ".xlsm")):
             flash("Bitte eine Excel-Datei (.xlsx) auswählen.", "fehler")
         else:
             try:
-                st = importer.importiere(db(), datei.stream, STATUS, jetzt(), heute())
+                zeilen = importer.lese_excel(datei.stream)
             except importer.ImportFehler as e:
-                db().rollback()
                 flash(str(e), "fehler")
             else:
-                db().commit()
-                flash(f"Import fertig: {st['standorte']} Standorte, "
-                      f"{st['vorgaenge']} Vorgänge "
-                      f"({st[STATUS[0]]} besteht, {st[STATUS[1]]} wird behoben, "
-                      f"{st[STATUS[2]]} behoben).", "ok")
-                return redirect(url_for("uebersicht", status="alle"))
-    return render_template("import.html")
+                plan = importer.plane(db(), zeilen, STATUS)
+                dateiname = datei.filename
+    zusammen = None
+    if plan is not None:
+        neu = [p for p in plan if p["aktion"] == "vorgang"]
+        zusammen = {
+            "zeilen": len(plan),
+            "standorte": len({p["code"].upper() for p in plan if p["standort_neu"]}),
+            "vorgaenge": len(neu),
+            "uebersprungen": len(plan) - len(neu),
+        }
+    return render_template("import.html", plan=plan, zusammen=zusammen,
+                           dateiname=dateiname,
+                           zeilen_json=json.dumps(zeilen, ensure_ascii=False)
+                           if zeilen else "")
 
 
 @app.route("/export/<fmt>")
@@ -702,14 +730,61 @@ def laeuft_schon():
         return s.connect_ex((HOST, PORT)) == 0
 
 
+@app.route("/_version")
+def version_info():
+    return APP_VERSION
+
+
+@app.route("/_beenden", methods=["POST"])
+def beenden():
+    """Wird von einem neu gestarteten Tool aufgerufen, um eine ältere, noch
+    laufende Version zu ersetzen. Der Kopf X-Voltage verhindert, dass eine
+    fremde Webseite das auslösen kann."""
+    if request.headers.get("X-Voltage") != "beenden" or \
+            request.remote_addr not in ("127.0.0.1", "::1"):
+        abort(403)
+    threading.Timer(0.3, lambda: os._exit(0)).start()
+    return "ok"
+
+
+def laufende_version():
+    try:
+        with urllib.request.urlopen(f"http://{HOST}:{PORT}/_version", timeout=2) as r:
+            return r.read().decode()
+    except Exception:  # noqa: BLE001 - ältere Versionen kennen /_version nicht
+        return None
+
+
+def alte_instanz_beenden():
+    try:
+        req = urllib.request.Request(f"http://{HOST}:{PORT}/_beenden", data=b"",
+                                     headers={"X-Voltage": "beenden"}, method="POST")
+        urllib.request.urlopen(req, timeout=2).read()
+    except Exception:  # noqa: BLE001
+        pass
+    for _ in range(25):
+        if not laeuft_schon():
+            return True
+        time.sleep(0.2)
+    return False
+
+
 def main():
     url = f"http://{HOST}:{PORT}/"
     if laeuft_schon():
-        print(f"Das Tool läuft bereits – öffne {url}")
-        webbrowser.open(url)
-        return
+        if laufende_version() == APP_VERSION:
+            print(f"Das Tool läuft bereits – öffne {url}")
+            webbrowser.open(url)
+            return
+        print("Eine ältere Version des Tools läuft noch – sie wird ersetzt ...")
+        if not alte_instanz_beenden():
+            print()
+            print("Die alte Version konnte nicht automatisch beendet werden.")
+            print("Bitte das ALTE schwarze Fenster des Voltage-Tools schließen")
+            print("und danach start.bat erneut doppelklicken.")
+            sys.exit(1)
     init_db()
-    print(f"Voltage-Tool läuft auf {url}")
+    print(f"Voltage-Tool {APP_VERSION} läuft auf {url}")
     print("Zum Beenden dieses Fenster schließen (oder Strg+C).")
     if not os.environ.get("VOLTAGE_NO_BROWSER"):
         threading.Timer(1.2, lambda: webbrowser.open(url)).start()

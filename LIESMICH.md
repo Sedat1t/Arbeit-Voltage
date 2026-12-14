@@ -7,12 +7,13 @@ Lokales Web-Tool: welcher Standort hat welches Problem, seit wann, und was ist d
 2. Doppelklick auf **`start.bat`**. Der Browser öffnet sich automatisch (http://127.0.0.1:5055).
    Beim allerersten Start richtet das Skript eine eigene Umgebung im Ordner `.venv` ein und lädt Flask und openpyxl (einmalig Internet nötig, ca. 1 Minute).
 3. Beenden: das schwarze Konsolenfenster schließen.
+4. Nach einem Update einfach wieder `start.bat` doppelklicken: läuft noch eine ältere Version, wird sie automatisch ersetzt. Die aktuelle Versionsnummer steht unten auf jeder Seite.
 
 Nochmaliger Doppelklick, während das Tool läuft, öffnet nur den Browser erneut.
 
-## Erster Start: Excel-Import
-Solange die Datenbank leer ist, erscheint die Import-Seite. Dort `Voltage_Projekt.xlsx` auswählen → fertig.
-Der Import ist nur einmal möglich; danach wird alles im Tool gepflegt.
+## Excel-Import
+Menü **Import**: Excel-Liste auswählen → „Einlesen & prüfen“ zeigt eine Vorschau → „Vorgänge importieren“.
+Der Import ist jederzeit möglich und **ergänzt nur Neues**: neue Standorte und neue Vorgänge werden angelegt. Hat ein Standort schon einen Vorgang mit gleichem Fehlerbild, wird die Zeile übersprungen. Bestehende Daten und Verläufe bleiben unverändert.
 
 | Excel-Spalte | im Tool |
 |---|---|
