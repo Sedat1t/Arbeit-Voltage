@@ -29,6 +29,6 @@ Der Import ist nur einmal möglich; danach wird alles im Tool gepflegt.
 
 ## Bedienung kurz
 - **Übersicht**: alle offenen Vorgänge; Filter nach Status und Suchfeld. Klick auf eine Zeile öffnet den Vorgang.
-- **Vorgang**: Status ändern mit Datum und Pflicht-Kommentar. Wer den Status unverändert lässt, erfasst nur einen neuen Stand. Rechts steht der Verlauf.
+- **Vorgang**: Status ändern mit Datum und Pflicht-Kommentar. Wer den Status unverändert lässt, erfasst nur einen neuen Stand. Rechts steht der Verlauf. Jeder Eintrag lässt sich über „Bearbeiten“ korrigieren (Status, Datum, Kommentar) oder löschen; der aktuelle Status des Vorgangs wird danach automatisch aus dem Verlauf neu bestimmt. Der letzte verbleibende Eintrag kann nicht gelöscht werden.
 - **+ Neuer Vorgang**: Standort-ID tippen (mit Vorschlagsliste). „Speichern & nächsten erfassen“ für mehrere hintereinander.
 - **Standorte**: anlegen, bearbeiten, archivieren. Archivierte Standorte verschwinden aus der Übersicht, bleiben aber unter Standorte → „Archiviert“ erhalten und lassen sich wieder aktivieren.

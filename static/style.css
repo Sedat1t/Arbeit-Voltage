@@ -98,3 +98,20 @@ table.kompakt{table-layout:fixed;font-size:14px}
 .ticket{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;color:var(--leise)}
 .liste.kompakt{overflow:visible}
 .liste.kompakt{border-collapse:separate;border-spacing:0}
+
+/* ---- Verlauf: Einträge bearbeiten/löschen ---- */
+.eintrag-aktionen{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;margin-top:4px;font-size:13px}
+.eintrag-aktionen form.inline{margin:0}
+.eintrag-edit{flex-basis:auto}
+.eintrag-edit summary{cursor:pointer;color:var(--akzent);list-style:none}
+.eintrag-edit summary::-webkit-details-marker{display:none}
+.eintrag-edit[open]{flex-basis:100%;order:3}
+.eintrag-edit[open] summary{color:var(--leise)}
+.eintrag-edit .karte{margin:8px 0 0}
+.link-knopf{background:none;border:0;padding:0;font:inherit;color:var(--akzent);cursor:pointer}
+.link-knopf:hover{text-decoration:underline}
+.link-knopf.gefahr{color:var(--rot)}
+.eintrag-edit .auf,.eintrag-edit[open] .zu{display:none}
+.eintrag-edit[open] .auf{display:inline}
+.eintrag-edit[open]{order:0}
+.eintrag-edit[open] ~ form.inline{display:none}

@@ -48,6 +48,28 @@
           {% else %}<span class="leise klein">Stand-Update</span>{% endif %}
         </div>
         <div class="kommentar">{{ h.kommentar }}</div>
+        <div class="eintrag-aktionen">
+          {% if h.bearbeitet_am %}<span class="leise klein">bearbeitet am {{ h.bearbeitet_am|datum }}</span>{% endif %}
+          <details class="eintrag-edit">
+            <summary><span class="zu">Bearbeiten</span><span class="auf">Bearbeiten abbrechen</span></summary>
+            <form method="post" action="{{ url_for('verlauf_bearbeiten', hid=h.id) }}" class="karte formular">
+              <div class="zweispaltig">
+                <label>Status
+                  <select name="status">{% for st in STATUS %}<option {{ 'selected' if st == h.status_neu }}>{{ st }}</option>{% endfor %}</select>
+                </label>
+                <label>Datum<input type="date" name="datum" value="{{ h.datum }}" required></label>
+              </div>
+              <label>Kommentar *<textarea name="kommentar" rows="3" required>{{ h.kommentar }}</textarea></label>
+              <div class="aktionen"><button class="knopf primaer">Speichern</button></div>
+            </form>
+          </details>
+          {% if historie|length > 1 %}
+          <form method="post" action="{{ url_for('verlauf_loeschen', hid=h.id) }}" class="inline"
+                onsubmit="return confirm('Diesen Eintrag vom {{ h.datum|datum }} wirklich löschen?')">
+            <button class="link-knopf gefahr">Löschen</button>
+          </form>
+          {% endif %}
+        </div>
       </li>
     {% endfor %}
     </ol>

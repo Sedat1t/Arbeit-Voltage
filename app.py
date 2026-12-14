@@ -58,7 +58,8 @@ CREATE TABLE IF NOT EXISTS historie (
     status_alt   TEXT,
     status_neu   TEXT NOT NULL,
     kommentar    TEXT NOT NULL,
-    erfasst_am   TEXT NOT NULL
+    erfasst_am   TEXT NOT NULL,
+    bearbeitet_am TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_vorgang_standort ON vorgang(standort_id);
 CREATE INDEX IF NOT EXISTS ix_historie_vorgang ON historie(vorgang_id);
@@ -87,6 +88,10 @@ def close_db(_exc):
 def init_db():
     with sqlite3.connect(DB_PATH) as conn:
         conn.executescript(SCHEMA)
+        # Nachrüsten für Datenbanken aus älteren Versionen
+        spalten = {r[1] for r in conn.execute("PRAGMA table_info(historie)")}
+        if "bearbeitet_am" not in spalten:
+            conn.execute("ALTER TABLE historie ADD COLUMN bearbeitet_am TEXT")
 
 
 def jetzt():
@@ -452,6 +457,64 @@ def vorgang_bearbeiten(vid):
         db().commit()
         flash("Vorgang gespeichert.", "ok")
     return redirect(url_for("vorgang_detail", vid=vid))
+
+
+# ---------------------------------------------------------------- Verlauf bearbeiten
+def eintrag_oder_404(hid):
+    row = db().execute("SELECT * FROM historie WHERE id=?", (hid,)).fetchone()
+    if row is None:
+        abort(404)
+    return row
+
+
+def verlauf_neu_verketten(vid):
+    """Nach Bearbeiten/Löschen: 'vorher'-Status jedes Eintrags und den aktuellen
+    Status des Vorgangs aus der (zeitlich sortierten) Historie neu ableiten."""
+    vorher = None
+    for r in db().execute("SELECT id, status_neu FROM historie WHERE vorgang_id=? "
+                          "ORDER BY datum, id", (vid,)).fetchall():
+        db().execute("UPDATE historie SET status_alt=? WHERE id=?", (vorher, r["id"]))
+        vorher = r["status_neu"]
+    if vorher:
+        db().execute("UPDATE vorgang SET status=? WHERE id=?", (vorher, vid))
+
+
+@app.route("/verlauf/<int:hid>/bearbeiten", methods=["POST"])
+def verlauf_bearbeiten(hid):
+    h = eintrag_oder_404(hid)
+    status = request.form.get("status", "").strip()
+    datum = parse_datum(request.form.get("datum"))
+    kommentar = request.form.get("kommentar", "").strip()
+    if status not in STATUS:
+        flash("Bitte einen gültigen Status wählen.", "fehler")
+    elif not datum:
+        flash("Bitte ein gültiges Datum angeben.", "fehler")
+    elif not kommentar:
+        flash("Der Kommentar darf nicht leer sein.", "fehler")
+    else:
+        db().execute("UPDATE historie SET status_neu=?, datum=?, kommentar=?, "
+                     "bearbeitet_am=? WHERE id=?",
+                     (status, datum, kommentar, jetzt(), hid))
+        verlauf_neu_verketten(h["vorgang_id"])
+        db().commit()
+        flash("Eintrag im Verlauf geändert.", "ok")
+    return redirect(url_for("vorgang_detail", vid=h["vorgang_id"]))
+
+
+@app.route("/verlauf/<int:hid>/loeschen", methods=["POST"])
+def verlauf_loeschen(hid):
+    h = eintrag_oder_404(hid)
+    anzahl = db().execute("SELECT COUNT(*) FROM historie WHERE vorgang_id=?",
+                          (h["vorgang_id"],)).fetchone()[0]
+    if anzahl <= 1:
+        flash("Der einzige Eintrag eines Vorgangs kann nicht gelöscht werden – "
+              "er legt den Status fest. Bearbeite ihn stattdessen.", "fehler")
+    else:
+        db().execute("DELETE FROM historie WHERE id=?", (hid,))
+        verlauf_neu_verketten(h["vorgang_id"])
+        db().commit()
+        flash("Eintrag aus dem Verlauf gelöscht.", "ok")
+    return redirect(url_for("vorgang_detail", vid=h["vorgang_id"]))
 
 
 # ---------------------------------------------------------------- Import / Export

@@ -71,7 +71,7 @@ def excel(conn):
                      "FROM vorgang v JOIN standort s ON s.id=v.standort_id "
                      "ORDER BY s.code, v.id"),
         ("Historie", "SELECT h.id, h.vorgang_id, s.code AS standort, h.datum, "
-                     "h.status_alt, h.status_neu, h.kommentar, h.erfasst_am "
+                     "h.status_alt, h.status_neu, h.kommentar, h.erfasst_am, h.bearbeitet_am "
                      "FROM historie h JOIN vorgang v ON v.id=h.vorgang_id "
                      "JOIN standort s ON s.id=v.standort_id "
                      "ORDER BY s.code, h.vorgang_id, h.datum, h.id"),
