@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import kbadge, kopieren with context %}
 {% block titel %}Excel-Import{% endblock %}
 {% block inhalt %}
 <h1>Excel-Import</h1>
@@ -6,56 +7,274 @@
 
 <div class="karte">
 <form method="post" enctype="multipart/form-data" class="formular">
-  <label>Excel-Datei (.xlsx)<input type="file" name="datei" accept=".xlsx,.xlsm" required></label>
-  <div class="aktionen"><button class="knopf {{ '' if plan else 'primaer' }}">Einlesen &amp; prüfen</button>
+  <label>Excel-Datei (.xlsx) – Projekt-Liste oder Alarmliste<input type="file" name="datei" accept=".xlsx,.xlsm" required></label>
+  <label class="checkbox"><input type="checkbox" name="einzelpruefung" value="1" {{ 'checked' if einzel }}> <span><b>Einzelprüfung</b> – vor dem Speichern jeden Standort einzeln als Karteikarte prüfen, ergänzen oder überspringen (z. B. Alarme, die nicht zutreffen)</span></label>
+  <div class="aktionen"><button class="knopf {{ '' if e else 'primaer' }}">Einlesen &amp; prüfen</button>
   <span class="leise klein">Es wird noch nichts gespeichert – zuerst kommt eine Vorschau.</span></div>
 </form>
 <details class="klein import-regeln">
-  <summary>So wird die Excel übernommen</summary>
+  <summary>Welche Formate gehen und was passiert?</summary>
+  <p><b>Projekt-Liste</b> (Spalten Standort, Name, Fehlerbild, Sind die Probleme behoben, Ticket, Ticket ID, Update, Beobachtung, Kommentar):</p>
   <ul>
-    <li><b>Standort, Name, Kommentar</b> → Standort</li>
-    <li><b>Fehlerbild, Ticket, Ticket ID</b> → je ein Vorgang</li>
-    <li><b>Sind die Probleme behoben</b>: „Ja“ → <i>Problem wurde behoben</i>, „Nein“ mit Ticket-ID → <i>Problem wird behoben</i>, sonst → <i>Problem besteht</i></li>
-    <li><b>Update, Beobachtung</b> → erster Eintrag im Verlauf</li>
-    <li><b>Nur Neues wird ergänzt:</b> Neue Standorte und neue Vorgänge werden angelegt. Hat ein Standort schon einen Vorgang mit gleichem Fehlerbild, wird die Zeile übersprungen. Bestehende Standorte, Vorgänge und Verläufe bleiben unverändert.</li>
+    <li>Je Zeile ein Vorgang. „Ja“ → <i>behoben</i>, „Nein“ mit Ticket-ID → <i>wird behoben</i>, sonst → <i>besteht</i>. Update/Beobachtung → erster Verlaufseintrag.</li>
+    <li>Hat ein Standort schon einen Vorgang mit gleichem Fehlerbild, wird die Zeile übersprungen.</li>
   </ul>
+  <p><b>Alarmliste</b> (z. B. <code>CurrentAlarms….xlsx</code> mit Spalte „MO Name“ wie <code>DO0128_Bergkamen-Ruenthe-89_73506681</code>):</p>
+  <ul>
+    <li>Alle Alarme eines Standorts werden zu einem Eintrag zusammengefasst.</li>
+    <li>Unbekannte Standorte werden neu angelegt. Hat ein Standort schon einen offenen Vorgang, wird er übersprungen (Alarm ist schon erfasst).</li>
+    <li>„Besteht seit“ ist das Datum aus dem Dateinamen (sonst heute).</li>
+  </ul>
+  <p>Bestehende Standorte, Vorgänge und Verläufe bleiben immer unverändert.</p>
 </details>
 {% if db_leer %}<p class="klein">Ohne Import starten? <a href="{{ url_for('standort_neu') }}">Ersten Standort direkt anlegen</a>.</p>{% endif %}
 </div>
 
-{% if plan %}
-<h2>Vorschau: {{ dateiname }}</h2>
+{% if e %}
+<h2>Vorschau: {{ e.dateiname }} <span class="badge grau">{{ 'Alarmliste' if e.format == 'alarm' else 'Projekt-Liste' }}</span></h2>
 <p class="batch-summe">
-  <b>{{ zusammen.zeilen }}</b> Zeilen ·
-  <b class="gruen-text">{{ zusammen.standorte }}</b> neue Standorte ·
-  <b class="gruen-text">{{ zusammen.vorgaenge }}</b> neue Vorgänge ·
-  <b>{{ zusammen.uebersprungen }}</b> werden übersprungen
+  {% if e.format == 'alarm' %}<b>{{ e.alarme }}</b> Alarme an <b>{{ e.zeilen }}</b> Standorten{% else %}<b>{{ e.zeilen }}</b> Zeilen{% endif %} ·
+  <b class="gruen-text">{{ e.standorte }}</b> neue Standorte ·
+  <b class="gruen-text">{{ e.vorgaenge }}</b> neue Vorgänge ·
+  <b>{{ e.uebersprungen }}</b> werden übersprungen
 </p>
-<form method="post">
+{% if e.fehlerhaft %}
+<div class="meldung fehler">{{ e.fehlerhaft|length }} Zeilen ohne erkennbare Standort-ID werden ignoriert: {{ e.fehlerhaft[:10]|map(attribute='mo')|join(', ') }}{% if e.fehlerhaft|length > 10 %} …{% endif %}</div>
+{% endif %}
+
+<form method="post" id="import-form" class="karte formular import-abschluss">
   <input type="hidden" name="aktion" value="importieren">
-  <input type="hidden" name="zeilen_json" value="{{ zeilen_json }}">
-  <div class="aktionen" style="margin-bottom:12px">
-    {% if zusammen.vorgaenge %}
-    <button class="knopf primaer">{{ zusammen.vorgaenge }} Vorgänge importieren</button>
+  <input type="hidden" name="karten_json" id="karten-json">
+  {% if e.format == 'alarm' and e.karten %}
+  <p class="klein leise" style="margin-top:0">Vorgaben für alle neuen Vorgänge (in der Einzelprüfung je Standort änderbar):</p>
+  <div class="vorgaben">
+    <label>Problem / Fehlerbild *<input id="v-beschreibung" value="Voltage" required></label>
+    <label>Status<select id="v-status">{% for st in STATUS %}<option>{{ st }}</option>{% endfor %}</select></label>
+    <label class="zusatz-feld-v">Zusatz<select id="v-zusatz"><option value="">– kein Zusatz –</option>{% for z in ZUSATZ %}<option>{{ z }}</option>{% endfor %}</select></label>
+    <label>Besteht seit<input type="date" id="v-seit" value="{{ e.listen_datum or heute }}"></label>
+  </div>
+  {% endif %}
+  <div class="aktionen">
+    {% if e.karten %}
+    <label class="checkbox" style="margin:0"><input type="checkbox" id="einzel" {{ 'checked' if einzel }}> Einzelprüfung</label>
+    <button type="submit" class="knopf primaer" id="import-knopf">{{ e.vorgaenge }} Vorgänge importieren</button>
     {% else %}
     <span class="meldung info" style="margin:0">Nichts Neues in dieser Datei – alles ist schon vorhanden.</span>
     {% endif %}
     <a href="{{ url_for('import_seite') }}">Abbrechen</a>
   </div>
 </form>
+
 <table class="liste kompakt vorschau batch-tabelle">
+  {% if e.format == 'alarm' %}
+  <thead><tr><th style="width:26%">Standort</th><th style="width:80px">Alarme</th><th>Ergebnis</th></tr></thead>
+  <tbody>
+  {% for p in e.plan %}
+    <tr class="{{ 'zeile-gruen' if p.aktion == 'vorgang' else 'erledigt' }}">
+      <td class="eng" title="{{ p.code }} · {{ p.name }}">{{ kopieren(p.code) }}<b>{{ p.code }}</b> <span class="leise">{{ p.name|kurzname(p.code) }}</span></td>
+      <td class="zahl">{{ p.anzahl }}</td>
+      <td>{% if p.aktion == 'vorgang' %}<span class="gruen-text">{{ 'Neuer Standort + Vorgang' if p.standort_neu else 'Neuer Vorgang' }}</span>{% if p.grund %} <span class="leise">· {{ p.grund }}</span>{% endif %}{% else %}<span class="leise">Übersprungen: {{ p.grund }}</span>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+  {% else %}
   <thead><tr><th style="width:56px">Zeile</th><th style="width:24%">Standort</th><th>Fehlerbild</th><th style="width:110px">Status</th><th style="width:30%">Ergebnis</th></tr></thead>
   <tbody>
-  {% for p in plan %}
+  {% for p in e.plan %}
     <tr class="{{ 'zeile-gruen' if p.aktion == 'vorgang' else 'erledigt' }}">
       <td class="leise">{{ p.r.nr }}</td>
       <td class="eng" title="{{ p.code }} · {{ p.name }}"><b>{{ p.code }}</b> <span class="leise">{{ p.name|kurzname(p.code) }}</span></td>
       <td class="eng" title="{{ p.beschreibung }}">{{ p.beschreibung }}</td>
-      <td><span class="badge klein-badge {{ STATUS_CSS.get(p.status) }}">{{ p.status|replace('Problem ', '') }}</span></td>
+      <td>{{ kbadge(p.status) }}</td>
       <td>{% if p.aktion == 'vorgang' %}<span class="gruen-text">{{ 'Neuer Standort + Vorgang' if p.standort_neu else 'Neuer Vorgang' }}</span>{% else %}<span class="leise">Übersprungen: {{ p.grund }}</span>{% endif %}</td>
     </tr>
   {% endfor %}
   </tbody>
+  {% endif %}
 </table>
+
+{% if e.karten %}
+<script type="application/json" id="karten-daten">{{ e.karten|tojson }}</script>
+
+<!-- Einzelprüfung: Karteikarten -->
+<div class="modal-hg" id="pruef-modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="k-titel">
+    <div class="modal-kopf">
+      <div><span class="leise klein" id="k-zaehler"></span><h2 id="k-titel" style="margin:2px 0 0"></h2></div>
+      <button type="button" class="link-knopf" id="k-schliessen" title="Schließen (Entscheidungen bleiben erhalten)">✕</button>
+    </div>
+    <div class="fortschritt"><div id="k-balken"></div></div>
+
+    <div id="k-karte">
+      <div class="k-info" id="k-info"></div>
+      <div class="formular k-felder">
+        <div class="zweispaltig">
+          <label>Standort-ID<input id="k-code" readonly></label>
+          <label>Name<input id="k-name"></label>
+        </div>
+        <label>Problem / Fehlerbild *<input id="k-beschreibung" required></label>
+        <div class="zweispaltig">
+          <label>Status<select id="k-status">{% for st in STATUS %}<option>{{ st }}</option>{% endfor %}</select></label>
+          <label>Besteht seit<input type="date" id="k-seit"></label>
+        </div>
+        <label id="k-zusatz-feld">Zusatz bei „wird behoben“<select id="k-zusatz"><option value="">– kein Zusatz –</option>{% for z in ZUSATZ %}<option value="{{ z }}">{{ z }} – {{ ZUSATZ_INFO[z] }}</option>{% endfor %}</select></label>
+        <div class="zweispaltig">
+          <label>Ticket-ID<input id="k-ticket-id"></label>
+          <label>Ticket-Info<input id="k-ticket"></label>
+        </div>
+        <label>Kommentar für den Verlauf<textarea id="k-kommentar" rows="2"></textarea></label>
+      </div>
+      <div class="modal-fuss">
+        <button type="button" class="knopf" id="k-zurueck">← Zurück</button>
+        <span class="k-status" id="k-entscheidung"></span>
+        <button type="button" class="knopf leise-knopf" id="k-skip" title="Alt+S">Überspringen – trifft nicht zu</button>
+        <button type="button" class="knopf primaer" id="k-ok" title="Strg+Enter">Übernehmen →</button>
+      </div>
+    </div>
+
+    <div id="k-ende" hidden>
+      <p class="batch-summe"><b class="gruen-text" id="k-n-ok"></b> übernehmen · <b id="k-n-skip"></b> überspringen</p>
+      <div class="k-liste" id="k-liste"></div>
+      <div class="modal-fuss">
+        <button type="button" class="knopf" id="k-pruefen-zurueck">← Zurück zur Prüfung</button>
+        <span></span>
+        <button type="button" class="knopf primaer" id="k-speichern">Jetzt importieren</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var karten = JSON.parse(document.getElementById('karten-daten').textContent);
+  var form = document.getElementById('import-form');
+  var $ = function (id) { return document.getElementById(id); };
+  var WIRD = 'Problem wird behoben';
+  var idx = 0, entscheid = karten.map(function () { return null; }); // 'ok' | 'skip'
+
+  function vorgaben() {
+    if (!$('v-beschreibung')) return;
+    karten.forEach(function (k) {
+      if (!k._geprueft && k.beschreibung_auto) {
+        k.beschreibung = $('v-beschreibung').value.trim();
+        k.status = $('v-status').value;
+        k.zusatz = k.status === WIRD ? $('v-zusatz').value : '';
+        k.seit = $('v-seit').value;
+      }
+    });
+  }
+  if ($('v-status')) {
+    var vz = function () { document.querySelector('.zusatz-feld-v').style.display = $('v-status').value === WIRD ? '' : 'none'; };
+    $('v-status').addEventListener('change', vz); vz();
+  }
+
+  function zeige(i) {
+    idx = i; var k = karten[i];
+    $('k-karte').hidden = false; $('k-ende').hidden = true;
+    $('k-zaehler').textContent = 'Karte ' + (i + 1) + ' von ' + karten.length + (k.standort_neu ? ' · neuer Standort' : ' · bekannter Standort');
+    $('k-titel').textContent = k.code + (k.name ? ' – ' + k.name : '');
+    $('k-balken').style.width = (100 * entscheid.filter(Boolean).length / karten.length) + '%';
+    $('k-info').innerHTML = '';
+    (k.info || []).forEach(function (t) { var d = document.createElement('div'); d.textContent = t; $('k-info').appendChild(d); });
+    $('k-code').value = k.code; $('k-name').value = k.name || '';
+    $('k-name').readOnly = !k.standort_neu;
+    $('k-beschreibung').value = k.beschreibung || '';
+    $('k-status').value = k.status; $('k-zusatz').value = k.zusatz || '';
+    $('k-seit').value = k.seit || '';
+    $('k-ticket-id').value = k.ticket_id || ''; $('k-ticket').value = k.ticket || '';
+    $('k-kommentar').value = k.verlauf_kommentar || '';
+    zusatzSichtbar();
+    var e = entscheid[i];
+    $('k-entscheidung').textContent = e === 'ok' ? '✓ übernommen' : e === 'skip' ? '✕ übersprungen' : '';
+    $('k-entscheidung').className = 'k-status ' + (e || '');
+    $('k-zurueck').disabled = i === 0;
+    $('k-beschreibung').focus();
+  }
+  function zusatzSichtbar() {
+    var an = $('k-status').value === WIRD;
+    $('k-zusatz-feld').style.display = an ? '' : 'none';
+    if (!an) $('k-zusatz').value = '';
+  }
+  $('k-status').addEventListener('change', zusatzSichtbar);
+
+  function merken() {
+    var k = karten[idx];
+    k.name = $('k-name').value.trim(); k.beschreibung = $('k-beschreibung').value.trim();
+    k.status = $('k-status').value; k.zusatz = $('k-zusatz').value; k.seit = $('k-seit').value;
+    k.ticket_id = $('k-ticket-id').value.trim(); k.ticket = $('k-ticket').value.trim();
+    k.verlauf_kommentar = $('k-kommentar').value.trim(); k._geprueft = true;
+  }
+  function weiter() {
+    var naechste = entscheid.indexOf(null, idx + 1);
+    if (naechste === -1) naechste = entscheid.indexOf(null);
+    if (naechste === -1) ende(); else zeige(naechste);
+  }
+  $('k-ok').onclick = function () {
+    merken();
+    if (!karten[idx].beschreibung) { $('k-beschreibung').focus(); $('k-beschreibung').reportValidity(); return; }
+    entscheid[idx] = 'ok'; weiter();
+  };
+  $('k-skip').onclick = function () { merken(); entscheid[idx] = 'skip'; weiter(); };
+  $('k-zurueck').onclick = function () { merken(); if (idx > 0) zeige(idx - 1); };
+
+  function ende() {
+    $('k-karte').hidden = true; $('k-ende').hidden = false;
+    $('k-balken').style.width = '100%';
+    $('k-zaehler').textContent = 'Alle ' + karten.length + ' Karten geprüft';
+    $('k-titel').textContent = 'Zusammenfassung';
+    var nOk = entscheid.filter(function (e) { return e === 'ok'; }).length;
+    $('k-n-ok').textContent = nOk; $('k-n-skip').textContent = karten.length - nOk;
+    $('k-liste').innerHTML = '';
+    karten.forEach(function (k, i) {
+      var z = document.createElement('div');
+      z.className = 'k-zeile ' + entscheid[i];
+      z.innerHTML = '<span class="k-mark"></span><b></b> <span class="leise"></span><a href="#" class="k-aendern">ändern</a>';
+      z.querySelector('.k-mark').textContent = entscheid[i] === 'ok' ? '✓' : '✕';
+      z.querySelector('b').textContent = k.code;
+      z.querySelector('.leise').textContent = entscheid[i] === 'ok' ? k.beschreibung + ' · ' + k.status + (k.zusatz ? ' (' + k.zusatz + ')' : '') : 'übersprungen';
+      z.querySelector('a').onclick = function (ev) { ev.preventDefault(); zeige(i); };
+      $('k-liste').appendChild(z);
+    });
+    $('k-speichern').textContent = nOk ? nOk + ' Vorgänge importieren' : 'Nichts importieren';
+  }
+  $('k-pruefen-zurueck').onclick = function () { zeige(entscheid.indexOf(null) > -1 ? entscheid.indexOf(null) : 0); };
+  $('k-speichern').onclick = function () {
+    absenden(karten.filter(function (k, i) { return entscheid[i] === 'ok'; }));
+  };
+
+  function absenden(liste) {
+    $('karten-json').value = JSON.stringify(liste);
+    form.dataset.fertig = '1'; form.submit();
+  }
+  function oeffnen() {
+    vorgaben();
+    $('pruef-modal').hidden = false; document.body.style.overflow = 'hidden';
+    var offen = entscheid.indexOf(null);
+    if (offen === -1) ende(); else zeige(offen);
+  }
+  function schliessen() { if (!$('k-karte').hidden) merken(); $('pruef-modal').hidden = true; document.body.style.overflow = ''; }
+  $('k-schliessen').onclick = schliessen;
+
+  form.addEventListener('submit', function (ev) {
+    if (form.dataset.fertig) return;
+    ev.preventDefault();
+    if ($('v-beschreibung') && !$('v-beschreibung').value.trim()) { $('v-beschreibung').reportValidity(); return; }
+    if ($('einzel').checked) { oeffnen(); return; }
+    vorgaben(); absenden(karten);
+  });
+  $('einzel').addEventListener('change', function () {
+    $('import-knopf').textContent = $('einzel').checked ? 'Einzelprüfung starten' : karten.length + ' Vorgänge importieren';
+  });
+  $('einzel').dispatchEvent(new Event('change'));
+
+  document.addEventListener('keydown', function (ev) {
+    if ($('pruef-modal').hidden) return;
+    if (ev.key === 'Escape') { schliessen(); }
+    else if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey) && !$('k-karte').hidden) { ev.preventDefault(); $('k-ok').click(); }
+    else if ((ev.key === 's' || ev.key === 'S') && ev.altKey && !$('k-karte').hidden) { ev.preventDefault(); $('k-skip').click(); }
+  });
+})();
+</script>
+{% endif %}
 {% endif %}
 {% endblock %}

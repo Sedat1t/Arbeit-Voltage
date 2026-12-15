@@ -12,8 +12,14 @@ Lokales Web-Tool: welcher Standort hat welches Problem, seit wann, und was ist d
 Nochmaliger Doppelklick, während das Tool läuft, öffnet nur den Browser erneut.
 
 ## Excel-Import
-Menü **Import**: Excel-Liste auswählen → „Einlesen & prüfen“ zeigt eine Vorschau → „Vorgänge importieren“.
-Der Import ist jederzeit möglich und **ergänzt nur Neues**: neue Standorte und neue Vorgänge werden angelegt. Hat ein Standort schon einen Vorgang mit gleichem Fehlerbild, wird die Zeile übersprungen. Bestehende Daten und Verläufe bleiben unverändert.
+Menü **Import**: Datei auswählen → „Einlesen & prüfen“ zeigt eine Vorschau → importieren. Das Format wird automatisch erkannt:
+
+- **Projekt-Liste** (wie die ursprüngliche Voltage-Excel, Zuordnung siehe Tabelle unten). Hat ein Standort schon einen Vorgang mit gleichem Fehlerbild, wird die Zeile übersprungen.
+- **Alarmliste** (z. B. `CurrentAlarms….xlsx` mit Spalte „MO Name“ wie `DO0128_Bergkamen-Ruenthe-89_73506681`). Alle Alarme eines Standorts werden zu einem Eintrag zusammengefasst. Unbekannte Standorte werden neu angelegt; hat ein Standort schon einen offenen Vorgang, wird er übersprungen. Problem, Status und „Besteht seit“ (Datum aus dem Dateinamen) lassen sich als Vorgabe für alle setzen.
+
+**Einzelprüfung** (Häkchen beim Import): Vor dem Speichern erscheint jeder Standort als Karteikarte. Dort kannst du Problem, Status, Zusatz, Datum, Ticket und Kommentar anpassen und „Übernehmen“ (Strg+Enter) oder „Überspringen – trifft nicht zu“ (Alt+S) wählen. Am Ende zeigt eine Zusammenfassung alle Entscheidungen, jede lässt sich noch ändern; erst „Jetzt importieren“ speichert.
+
+Bestehende Standorte, Vorgänge und Verläufe bleiben beim Import immer unverändert (nur ein leerer Standort-Name wird ergänzt).
 
 | Excel-Spalte | im Tool |
 |---|---|

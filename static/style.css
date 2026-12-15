@@ -156,3 +156,30 @@ h1 .kopier{vertical-align:2px}
 #kopier-hinweis{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#0f172a;color:#fff;padding:8px 16px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;z-index:20}
 #kopier-hinweis.sichtbar{opacity:1;transform:translateX(-50%) translateY(0)}
 .kompakt .kopier{width:20px;height:18px;vertical-align:-3px;margin:-2px 3px -2px -2px}
+
+/* ---- Import: Vorgaben + Einzelprüfung (Karteikarten) ---- */
+.import-abschluss{max-width:none}
+.vorgaben{display:grid;grid-template-columns:2fr 1.3fr 1.3fr 1fr;gap:12px}
+.formular label.checkbox span{font-weight:400}
+.modal-hg{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:30;display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto}
+.modal-hg[hidden]{display:none}
+.modal{background:#fff;border-radius:12px;width:min(760px,100%);box-shadow:0 20px 50px rgba(0,0,0,.3);padding:20px 24px}
+.modal-kopf{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.modal-kopf .link-knopf{font-size:20px;color:var(--leise)}
+.fortschritt{height:4px;background:var(--linie);border-radius:2px;margin:12px 0 14px;overflow:hidden}
+.fortschritt div{height:100%;background:var(--akzent);width:0;transition:width .2s}
+.k-info{background:#f8fafc;border:1px solid var(--linie);border-radius:8px;padding:8px 12px;font-size:13px;color:var(--leise);margin-bottom:14px;max-height:140px;overflow:auto}
+.k-info div{padding:1px 0}
+.k-felder{max-width:none}
+.k-felder input[readonly]{background:#f1f5f9;color:var(--leise)}
+.modal-fuss{display:flex;gap:10px;align-items:center;border-top:1px solid var(--linie);padding-top:14px;margin-top:4px}
+.modal-fuss > span{flex:1}
+.k-status{font-size:13px}.k-status.ok{color:var(--gruen)}.k-status.skip{color:var(--leise)}
+.k-liste{max-height:340px;overflow:auto;border:1px solid var(--linie);border-radius:8px;margin-bottom:14px}
+.k-zeile{display:flex;gap:8px;align-items:center;padding:6px 12px;border-bottom:1px solid var(--linie);font-size:14px}
+.k-zeile:last-child{border-bottom:0}
+.k-zeile .leise{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.k-zeile .k-mark{width:16px;font-weight:700}
+.k-zeile.ok .k-mark{color:var(--gruen)}.k-zeile.skip{color:var(--leise)}.k-zeile.skip .k-mark{color:var(--rot)}
+.k-aendern{font-size:13px}
+@media (max-width:900px){.vorgaben{grid-template-columns:1fr 1fr}}

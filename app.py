@@ -24,7 +24,7 @@ import importer
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE, "daten.db")
 HOST, PORT = "127.0.0.1", 5055
-APP_VERSION = "1.7"  # bei jeder Änderung erhöhen: alte laufende Fenster werden dann ersetzt
+APP_VERSION = "1.8"  # bei jeder Änderung erhöhen: alte laufende Fenster werden dann ersetzt
 
 STATUS = ["Problem besteht", "Problem wird behoben", "Problem wurde behoben"]
 OFFEN = STATUS[:2]
@@ -707,51 +707,63 @@ def batch_erfassen():
 # ---------------------------------------------------------------- Import / Export
 @app.route("/import", methods=["GET", "POST"])
 def import_seite():
-    """Excel einlesen -> Vorschau -> bestätigen. Nur Neues wird ergänzt."""
+    """Excel einlesen -> Vorschau (optional Einzelprüfung je Standort) -> speichern.
+    Zwei Formate: Projekt-Liste und Alarmliste (Spalte "MO Name")."""
     if request.method == "POST" and request.form.get("aktion") == "importieren":
         try:
-            zeilen = json.loads(request.form.get("zeilen_json", "[]"))
+            karten = json.loads(request.form.get("karten_json", "[]"))
         except ValueError:
-            zeilen = []
-        if not zeilen:
+            karten = None
+        if not isinstance(karten, list):
             flash("Die Vorschau ist abgelaufen – bitte die Datei erneut wählen.", "fehler")
             return redirect(url_for("import_seite"))
-        plan = importer.plane(db(), zeilen, STATUS)
-        st = importer.ausfuehren(db(), plan, jetzt(), heute(), STATUS)
+        if not karten:
+            flash("Es wurde nichts importiert – alle Standorte wurden übersprungen.",
+                  "ok")
+            return redirect(url_for("import_seite"))
+        st = importer.speichere_karten(db(), karten, jetzt(), heute(), STATUS,
+                                       zusatz_fuer, parse_datum)
         db().commit()
         flash(f"Import fertig: {st['standorte']} neue Standorte, "
               f"{st['vorgaenge']} neue Vorgänge "
               f"({st[STATUS[0]]} besteht, {st[STATUS[1]]} wird behoben, "
-              f"{st[STATUS[2]]} behoben), {st['uebersprungen']} Zeilen übersprungen.",
-              "ok")
+              f"{st[STATUS[2]]} behoben)"
+              + (f", {st['uebersprungen']} übersprungen" if st["uebersprungen"] else "")
+              + ".", "ok")
         return redirect(url_for("uebersicht", status="alle"))
 
-    plan, zeilen, dateiname = None, None, ""
+    ergebnis = None
+    einzel = bool(request.form.get("einzelpruefung"))
     if request.method == "POST":
         datei = request.files.get("datei")
         if not datei or not datei.filename.lower().endswith((".xlsx", ".xlsm")):
             flash("Bitte eine Excel-Datei (.xlsx) auswählen.", "fehler")
         else:
             try:
-                zeilen = importer.lese_excel(datei.stream)
+                gelesen = importer.lese_datei(datei.stream, datei.filename)
             except importer.ImportFehler as e:
                 flash(str(e), "fehler")
             else:
-                plan = importer.plane(db(), zeilen, STATUS)
-                dateiname = datei.filename
-    zusammen = None
-    if plan is not None:
-        neu = [p for p in plan if p["aktion"] == "vorgang"]
-        zusammen = {
-            "zeilen": len(plan),
-            "standorte": len({p["code"].upper() for p in plan if p["standort_neu"]}),
-            "vorgaenge": len(neu),
-            "uebersprungen": len(plan) - len(neu),
-        }
-    return render_template("import.html", plan=plan, zusammen=zusammen,
-                           dateiname=dateiname,
-                           zeilen_json=json.dumps(zeilen, ensure_ascii=False)
-                           if zeilen else "")
+                ergebnis = {"format": gelesen["format"], "dateiname": datei.filename}
+                if gelesen["format"] == "projekt":
+                    plan = importer.plane(db(), gelesen["zeilen"], STATUS)
+                    karten = importer.karten_projekt(plan, heute())
+                else:
+                    plan = importer.plane_alarm(db(), gelesen["gruppen"], STATUS)
+                    karten = importer.karten_alarm(plan, datei.filename,
+                                                   gelesen["listen_datum"], heute())
+                    ergebnis["fehlerhaft"] = gelesen["fehlerhaft"]
+                    ergebnis["listen_datum"] = gelesen["listen_datum"]
+                    ergebnis["alarme"] = sum(g["anzahl"] for g in gelesen["gruppen"])
+                ergebnis.update({
+                    "plan": plan, "karten": karten,
+                    "zeilen": len(plan),
+                    "standorte": len({p["code"].upper() for p in plan
+                                      if p["standort_neu"] and p["aktion"] == "vorgang"}),
+                    "vorgaenge": len(karten),
+                    "uebersprungen": len(plan) - len(karten),
+                })
+    return render_template("import.html", e=ergebnis, einzel=einzel)
 
 
 @app.route("/export/<fmt>")

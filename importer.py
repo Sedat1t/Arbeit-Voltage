@@ -8,7 +8,15 @@ Zuordnung der Excel-Spalten:
         Nein + Ticket-ID vorhanden -> Problem wird behoben
         sonst                      -> Problem besteht
   Update, Beobachtung                   -> erster Eintrag in der Historie
+
+Zweites Format: Alarmliste (z. B. CurrentAlarms....xlsx) mit Spalte "MO Name"
+im Aufbau "DO0128_Bergkamen-Ruenthe-89_73506681" (Standort-ID_Name_Nummer).
+Alle Alarme eines Standorts werden zu einem Eintrag zusammengefasst.
+
+Beide Formate werden zu "Karten" (je ein neuer Vorgang) aufbereitet. Die Karten
+können vor dem Speichern einzeln geprüft und geändert werden (Einzelprüfung).
 """
+import re
 from datetime import date, datetime
 
 from openpyxl import load_workbook
@@ -54,23 +62,138 @@ def finde_kopf(ws):
     return None, None
 
 
-def lese_excel(datei):
-    """Liest die Excel-Liste und gibt die Zeilen als Liste von Dicts zurück."""
+MO_SPALTE = "mo name"
+ID_MUSTER = re.compile(r"^\s*([A-Za-z]{2}\d{4})(?:[_\s-]+(.*))?$")
+
+
+def lese_datei(datei, dateiname=""):
+    """Erkennt das Format und liest die Datei.
+    Rückgabe: {"format": "projekt"|"alarm", "zeilen"/"gruppen": ..., ...}"""
     try:
         wb = load_workbook(datei, data_only=True)
     except Exception as e:  # noqa: BLE001
         raise ImportFehler(f"Die Datei konnte nicht gelesen werden: {e}")
-
-    ws, kopf, idx = None, None, None
     for blatt in wb.worksheets:
         kopf, idx = finde_kopf(blatt)
         if kopf:
-            ws = blatt
-            break
-    if not ws:
-        raise ImportFehler("Keine Tabelle mit den Spalten „Standort“ und "
-                           "„Fehlerbild“ gefunden.")
+            return {"format": "projekt", "zeilen": _projekt_zeilen(blatt, kopf, idx)}
+    for blatt in wb.worksheets:
+        kopf = _finde_alarm_kopf(blatt)
+        if kopf:
+            gruppen, fehlerhaft = _alarm_gruppen(blatt, *kopf)
+            return {"format": "alarm", "gruppen": gruppen, "fehlerhaft": fehlerhaft,
+                    "listen_datum": datum_aus_dateiname(dateiname)}
+    raise ImportFehler("Unbekanntes Format: Es wurde weder eine Projekt-Liste (Spalten "
+                       "„Standort“ und „Fehlerbild“) noch eine Alarmliste (Spalte "
+                       "„MO Name“) gefunden.")
 
+
+def datum_aus_dateiname(name):
+    """CurrentAlarms20261215122242492.xlsx -> 2026-12-15"""
+    m = re.search(r"(20\d{2})(\d{2})(\d{2})", name or "")
+    if m:
+        try:
+            return date(int(m[1]), int(m[2]), int(m[3])).isoformat()
+        except ValueError:
+            pass
+    return None
+
+
+def _finde_alarm_kopf(ws):
+    for nr, werte in enumerate(ws.iter_rows(min_row=1, max_row=40, values_only=True),
+                               start=1):
+        namen = [text(w) for w in werte]
+        if MO_SPALTE in [n.lower() for n in namen]:
+            mo = [n.lower() for n in namen].index(MO_SPALTE)
+            weitere = {i: n for i, n in enumerate(namen) if n and i != mo}
+            return nr, mo, weitere
+    return None
+
+
+def _alarm_gruppen(ws, kopf, mo, weitere):
+    gruppen, fehlerhaft = {}, []
+    for nr, werte in enumerate(ws.iter_rows(min_row=kopf + 1, values_only=True),
+                               start=kopf + 1):
+        mo_name = text(werte[mo]) if mo < len(werte) else ""
+        if not mo_name:
+            continue
+        m = ID_MUSTER.match(mo_name)
+        if not m:
+            fehlerhaft.append({"nr": nr, "mo": mo_name})
+            continue
+        code = m[1].upper()
+        teile = mo_name.split("_")
+        name = teile[1].strip() if len(teile) >= 2 else ""
+        g = gruppen.setdefault(code, {"code": code, "name": name, "anzahl": 0,
+                                      "mo_namen": [], "details": []})
+        g["anzahl"] += 1
+        if mo_name not in g["mo_namen"]:
+            g["mo_namen"].append(mo_name)
+        detail = {weitere[i]: text(werte[i]) for i in weitere
+                  if i < len(werte) and text(werte[i])}
+        if detail and len(g["details"]) < 20:
+            g["details"].append(detail)
+    return list(gruppen.values()), fehlerhaft
+
+
+def plane_alarm(conn, gruppen, STATUS):
+    """Je Standort der Alarmliste: neu anlegen, neuer Vorgang oder überspringen.
+    Übersprungen wird, wenn der Standort schon einen offenen Vorgang hat
+    (Alarm ist dann bereits erfasst) oder archiviert ist."""
+    plan = []
+    for g in gruppen:
+        p = {"code": g["code"], "name": g["name"], "anzahl": g["anzahl"],
+             "mo_namen": g["mo_namen"], "details": g["details"], "standort_neu": False,
+             "aktion": "vorgang", "grund": "", "bisher": []}
+        s = conn.execute("SELECT * FROM standort WHERE code=? COLLATE NOCASE",
+                         (g["code"],)).fetchone()
+        if s is None:
+            p["standort_neu"] = True
+        else:
+            p["code"], p["name"] = s["code"], s["name"] or g["name"]
+            vorgaenge = conn.execute(
+                "SELECT beschreibung, status, zusatz FROM vorgang WHERE standort_id=? "
+                "ORDER BY id DESC", (s["id"],)).fetchall()
+            p["bisher"] = [f"{v['beschreibung']} – {v['status']}"
+                           + (f" ({v['zusatz']})" if v["zusatz"] else "")
+                           for v in vorgaenge]
+            offen = [v for v in vorgaenge if v["status"] in STATUS[:2]]
+            if s["archiviert"]:
+                p["aktion"], p["grund"] = "ueberspringen", "Standort ist archiviert"
+            elif offen:
+                p["aktion"], p["grund"] = ("ueberspringen", "hat schon offenen Vorgang: "
+                                           + ", ".join(v["beschreibung"] for v in offen))
+            elif vorgaenge:
+                p["grund"] = "Problem wieder aufgetreten (früher schon behoben)"
+        plan.append(p)
+    return plan
+
+
+def karten_alarm(plan, dateiname, listen_datum, heute):
+    karten = []
+    for p in plan:
+        if p["aktion"] != "vorgang":
+            continue
+        info = [f"{p['anzahl']} Alarm{'e' if p['anzahl'] != 1 else ''} in der Liste"]
+        info += [f"MO: {m}" for m in p["mo_namen"]]
+        for d in p["details"][:5]:
+            info.append(" · ".join(f"{k}: {v}" for k, v in d.items()))
+        if p["grund"]:
+            info.append(p["grund"])
+        info += [f"Bisher: {b}" for b in p["bisher"]]
+        karten.append({
+            "code": p["code"], "name": p["name"], "standort_neu": p["standort_neu"],
+            "standort_kommentar": "", "beschreibung": "", "beschreibung_auto": True,
+            "status": "Problem besteht", "zusatz": "", "seit": listen_datum or heute,
+            "ticket": "", "ticket_id": "",
+            "verlauf_kommentar": f"Aus Alarmliste importiert ({dateiname}, "
+                                 f"{p['anzahl']} Alarm{'e' if p['anzahl'] != 1 else ''})",
+            "verlauf_datum": listen_datum or heute, "info": info,
+        })
+    return karten
+
+
+def _projekt_zeilen(ws, kopf, idx):
     zeilen = []
     for nr, werte in enumerate(ws.iter_rows(min_row=kopf + 1, values_only=True),
                                start=kopf + 1):
@@ -143,47 +266,81 @@ def plane(conn, zeilen, STATUS):
     return plan
 
 
-def ausfuehren(conn, plan, jetzt, heute, STATUS):
-    st = {"standorte": 0, "vorgaenge": 0, "uebersprungen": 0,
-          STATUS[0]: 0, STATUS[1]: 0, STATUS[2]: 0}
-    neu_angelegt = set()
+def karten_projekt(plan, heute):
+    karten = []
     for p in plan:
-        r = p["r"]
-        s = conn.execute("SELECT * FROM standort WHERE code=? COLLATE NOCASE",
-                         (p["code"],)).fetchone()
-        if s is None:
-            sid = conn.execute(
-                "INSERT INTO standort(code,name,kommentar,angelegt_am) VALUES (?,?,?,?)",
-                (p["code"], r["name"], r["kommentar"], jetzt)).lastrowid
-            st["standorte"] += 1
-            neu_angelegt.add(sid)
-        else:
-            sid = s["id"]
-            if sid in neu_angelegt:
-                # Standort wurde in diesem Import angelegt: Angaben ergänzen
-                kommentar = s["kommentar"]
-                if r["kommentar"] and r["kommentar"] not in kommentar:
-                    kommentar = (kommentar + "\n" + r["kommentar"]).strip()
-                conn.execute("UPDATE standort SET name=?, kommentar=? WHERE id=?",
-                             (s["name"] or r["name"], kommentar, sid))
         if p["aktion"] != "vorgang":
-            st["uebersprungen"] += 1
             continue
-        vid = conn.execute(
-            "INSERT INTO vorgang(standort_id,beschreibung,ticket,ticket_id,status,"
-            "seit,angelegt_am) VALUES (?,?,?,?,?,?,?)",
-            (sid, p["beschreibung"], r["ticket"], r["ticket_id"], p["status"],
-             None, jetzt)).lastrowid
+        r = p["r"]
         teile = []
         if r["update"]:
             teile.append("Update: " + r["update"])
         if r["beobachtung"]:
             teile.append("Beobachtung: " + r["beobachtung"])
         teile.append("(aus Excel importiert)")
+        info = [f"Excel-Zeile {r['nr']}"]
+        if r["behoben"]:
+            info.append(f"Sind die Probleme behoben: {r['behoben']}")
+        karten.append({
+            "code": p["code"], "name": p["name"], "standort_neu": p["standort_neu"],
+            "standort_kommentar": r["kommentar"], "beschreibung": p["beschreibung"],
+            "beschreibung_auto": False, "status": p["status"], "zusatz": "",
+            "seit": "", "ticket": r["ticket"], "ticket_id": r["ticket_id"],
+            "verlauf_kommentar": "\n".join(teile), "verlauf_datum": heute,
+            "info": info,
+        })
+    return karten
+
+
+def speichere_karten(conn, karten, jetzt, heute, STATUS, zusatz_fuer, parse_datum):
+    """Legt für jede Karte (falls nötig) den Standort und einen Vorgang an.
+    Doppelte (gleicher Standort + gleiches Problem schon offen) werden übersprungen."""
+    st = {"standorte": 0, "vorgaenge": 0, "uebersprungen": 0,
+          STATUS[0]: 0, STATUS[1]: 0, STATUS[2]: 0}
+    neu_angelegt = set()
+    for k in karten:
+        code = (k.get("code") or "").strip()
+        beschreibung = " ".join((k.get("beschreibung") or "").split())
+        status = k.get("status") if k.get("status") in STATUS else STATUS[0]
+        if not code or not beschreibung:
+            st["uebersprungen"] += 1
+            continue
+        s = conn.execute("SELECT * FROM standort WHERE code=? COLLATE NOCASE",
+                         (code,)).fetchone()
+        name = (k.get("name") or "").strip()
+        skommentar = (k.get("standort_kommentar") or "").strip()
+        if s is None:
+            sid = conn.execute(
+                "INSERT INTO standort(code,name,kommentar,angelegt_am) VALUES (?,?,?,?)",
+                (code, name, skommentar, jetzt)).lastrowid
+            neu_angelegt.add(sid)
+            st["standorte"] += 1
+        else:
+            sid = s["id"]
+            if name and not s["name"]:  # leeren Namen ergänzen, sonst nichts ändern
+                conn.execute("UPDATE standort SET name=? WHERE id=?", (name, sid))
+            if sid in neu_angelegt and skommentar and skommentar not in s["kommentar"]:
+                conn.execute("UPDATE standort SET kommentar=? WHERE id=?",
+                             ((s["kommentar"] + "\n" + skommentar).strip(), sid))
+            doppelt = any(_norm(v[0]) == _norm(beschreibung) for v in conn.execute(
+                "SELECT beschreibung FROM vorgang WHERE standort_id=? AND status IN "
+                "(?,?)", (sid, STATUS[0], STATUS[1])))
+            if doppelt and status in STATUS[:2]:
+                st["uebersprungen"] += 1
+                continue
+        zusatz = zusatz_fuer(status, k.get("zusatz"))
+        seit = parse_datum(k.get("seit")) if k.get("seit") else None
+        vid = conn.execute(
+            "INSERT INTO vorgang(standort_id,beschreibung,ticket,ticket_id,status,"
+            "zusatz,seit,angelegt_am) VALUES (?,?,?,?,?,?,?,?)",
+            (sid, beschreibung, (k.get("ticket") or "").strip(),
+             (k.get("ticket_id") or "").strip(), status, zusatz, seit, jetzt)).lastrowid
+        kommentar = (k.get("verlauf_kommentar") or "").strip() or "Importiert"
         conn.execute(
-            "INSERT INTO historie(vorgang_id,datum,status_alt,status_neu,kommentar,"
-            "erfasst_am) VALUES (?,?,?,?,?,?)",
-            (vid, heute, None, p["status"], "\n".join(teile), jetzt))
+            "INSERT INTO historie(vorgang_id,datum,status_alt,status_neu,zusatz_neu,"
+            "kommentar,erfasst_am) VALUES (?,?,?,?,?,?,?)",
+            (vid, parse_datum(k.get("verlauf_datum")) or heute, None, status, zusatz,
+             kommentar, jetzt))
         st["vorgaenge"] += 1
-        st[p["status"]] += 1
+        st[status] += 1
     return st
