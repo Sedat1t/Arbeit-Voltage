@@ -16,7 +16,6 @@
     <option value="">– kein Zusatz –</option>
     {% for z in ZUSATZ %}<option value="{{ z }}" {{ 'selected' if z == gewaehlt }} title="{{ ZUSATZ_INFO[z] }}">{{ z }}</option>{% endfor %}
   </select>
-  <span class="zusatz-hilfe">{% for z in ZUSATZ %}<b>{{ z }}</b>: {{ ZUSATZ_INFO[z] }}{{ '' if loop.last else ' · ' }}{% endfor %}</span>
 </label>
 {%- endmacro %}
 {% macro seit(iso) -%}

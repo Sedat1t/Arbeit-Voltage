@@ -14,7 +14,6 @@
   <label>Standort-IDs
     <textarea name="ids" rows="6" required autofocus placeholder="Eine oder mehrere IDs einfügen, z. B. aus Excel oder einer E-Mail:&#10;KY0563&#10;BY0277, LY2044; DO0837">{{ text }}</textarea>
   </label>
-  <p class="leise klein">Getrennt durch Zeilenumbruch, Leerzeichen, Komma oder Semikolon. Groß-/Kleinschreibung egal.</p>
   <div class="aktionen"><button class="knopf primaer">Suchen</button></div>
 </form>
 
@@ -67,7 +66,6 @@
   <label>Zeilen *
     <textarea name="zeilen" rows="8" required autofocus placeholder="Je Zeile ein Vorgang. Direkt aus Excel kopieren (Spalten mit Tab) oder mit ; trennen:&#10;KY0563&#10;BY0277;Spannung bei 47 V&#10;LY2044;Schwankungen;IM0003549759">{{ d.zeilen }}</textarea>
   </label>
-  <p class="leise klein">Format je Zeile: <code>Standort-ID</code> · optional <code>Problem</code> · optional <code>Ticket-ID</code>. Fehlt das Problem in der Zeile, gilt das Problem unten für alle.</p>
   <label>Problem für alle Zeilen ohne eigenes Problem<input name="beschreibung" value="{{ d.beschreibung }}" placeholder="z. B. Voltage"></label>
   <div class="zweispaltig">
     <label>Status
@@ -83,7 +81,6 @@
   <label class="checkbox"><input type="checkbox" name="neu_anlegen" value="1" {{ 'checked' if d.neu_anlegen }}> Unbekannte Standort-IDs als neue Standorte anlegen</label>
   <div class="aktionen">
     <button class="knopf primaer" name="aktion" value="pruefen">Prüfen</button>
-    <span class="leise klein">Zuerst wird eine Vorschau gezeigt – gespeichert wird erst nach Bestätigung.</span>
   </div>
 
 {% if vorschau %}
@@ -107,7 +104,7 @@
     {% if ok %}
     <button class="knopf primaer" name="aktion" value="speichern">{{ ok|length }} Vorgänge anlegen</button>
     {% endif %}
-    {% if ok|length < vorschau|length %}<span class="leise klein">{{ vorschau|length - ok|length }} Zeilen mit Fehler werden übersprungen. Korrigiere sie oben und klicke erneut auf „Prüfen“.</span>{% endif %}
+    
   </div>
 {% endif %}
 </form>

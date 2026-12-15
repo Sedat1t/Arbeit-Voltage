@@ -18,9 +18,9 @@
   <input type="hidden" name="status" value="{{ fkey }}">
 </form>
 
-<p class="leise klein zusatz">{{ vorgaenge|length }} Vorgänge{% if fkey == 'offen' %} an {{ standorte_offen }} Standorten{% endif %} · sortiert: schlimmste und älteste zuerst · <span class="frisch-legende">●</span> = in den letzten 7 Tagen aktualisiert · archivierte Standorte ausgeblendet
+<p class="leise klein zusatz">{{ vorgaenge|length }} Vorgänge{% if fkey == 'offen' %} an {{ standorte_offen }} Standorten{% endif %}
 {% if vorgaenge %}{% set ids = [] %}{% for v in vorgaenge %}{% if v.code not in ids %}{% set _ = ids.append(v.code) %}{% endif %}{% endfor %}
- · <button type="button" class="link-knopf kopier-alle" data-kopie="{{ ids|join('\n') }}" onclick="kopieren(event, this)" title="Alle Standort-IDs dieser Liste kopieren, eine pro Zeile – z. B. für Excel oder die Batch-Suche">Alle {{ ids|length }} Standort-IDs kopieren</button>{% endif %}</p>
+ · <button type="button" class="link-knopf kopier-alle" data-kopie="{{ ids|join('\n') }}" onclick="kopieren(event, this)" title="Eine ID pro Zeile">Alle {{ ids|length }} Standort-IDs kopieren</button>{% endif %}</p>
 
 {% if vorgaenge %}
 <table class="liste kompakt klickbar">
