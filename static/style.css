@@ -140,6 +140,7 @@ table.kompakt{table-layout:fixed;font-size:14px}
 .ztag{display:inline-block;padding:1px 7px;border-radius:4px;font-size:11px;font-weight:600;white-space:nowrap;border:1px solid}
 .ztag.z-verz{background:#ede9fe;color:#5b21b6;border-color:#c4b5fd}
 .ztag.z-ohne{background:#fff1f2;color:#9f1239;border-color:#fda4af}
+.ztag.z-beob{background:#e0f2fe;color:#075985;border-color:#7dd3fc}
 .chip .unterpunkt{font-style:normal;color:var(--leise);margin-right:4px}
 .chip.an .unterpunkt{color:#94a3b8}
 .kompakt .c-status{width:190px}
@@ -183,3 +184,11 @@ h1 .kopier{vertical-align:2px}
 .k-zeile.ok .k-mark{color:var(--gruen)}.k-zeile.skip{color:var(--leise)}.k-zeile.skip .k-mark{color:var(--rot)}
 .k-aendern{font-size:13px}
 @media (max-width:900px){.vorgaben{grid-template-columns:1fr 1fr}}
+.filterleiste.klebend .chips{flex-wrap:nowrap;gap:5px}
+.filterleiste.klebend .chip{padding:5px 10px;white-space:nowrap}
+.filterleiste.klebend .chip.chip-unter{padding:4px 8px}
+.filterleiste.klebend input[type=search]{min-width:120px}
+@media (max-width:1240px){
+  .filterleiste.klebend{height:auto;min-height:50px;flex-wrap:wrap;padding:6px 0}
+  .filterleiste.klebend .chips{flex-wrap:wrap}
+}

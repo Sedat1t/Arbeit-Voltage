@@ -11,7 +11,7 @@
 <form class="filterleiste klebend" method="get">
   <div class="chips">
     {% for key, (label, _) in FILTER.items() %}
-      <a class="chip {{ 'an' if key == fkey }} chip-{{ key }} {{ 'chip-unter' if key in ('verzoegerung','ohne_erfolg') }}" href="?status={{ key }}{% if q %}&q={{ q|urlencode }}{% endif %}">{% if key in ('besteht','wird','behoben') %}<i class="punkt"></i>{% elif key in ('verzoegerung','ohne_erfolg') %}<i class="unterpunkt">↳</i>{% endif %}{{ label }} <span>{{ zahlen[key] }}</span></a>
+      <a class="chip {{ 'an' if key == fkey }} chip-{{ key }} {{ 'chip-unter' if key in ZUSATZ_KEY.values() }}" href="?status={{ key }}{% if q %}&q={{ q|urlencode }}{% endif %}">{% if key in ('besteht','wird','behoben') %}<i class="punkt"></i>{% elif key in ZUSATZ_KEY.values() %}<i class="unterpunkt">↳</i>{% endif %}{{ label }} <span>{{ zahlen[key] }}</span></a>
     {% endfor %}
   </div>
   <input type="search" name="q" value="{{ q }}" placeholder="Suchen …" title="Standort, Name, Problem oder Ticket-ID">

@@ -24,16 +24,22 @@ import importer
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE, "daten.db")
 HOST, PORT = "127.0.0.1", 5055
-APP_VERSION = "1.11"  # bei jeder Änderung erhöhen: alte laufende Fenster werden dann ersetzt
+APP_VERSION = "1.12"  # bei jeder Änderung erhöhen: alte laufende Fenster werden dann ersetzt
 
 STATUS = ["Problem besteht", "Problem wird behoben", "Problem wurde behoben"]
 OFFEN = STATUS[:2]
 # Zusatzangabe, nur bei "Problem wird behoben"
-ZUSATZ = ["Verzögerung", "Ohne Erfolg"]
+ZUSATZ = ["Verzögerung", "Ohne Erfolg", "Unter Beobachtung"]
 ZUSATZ_INFO = {
     "Verzögerung": "Ticket ist angelegt, kann aber nicht unmittelbar bearbeitet werden",
     "Ohne Erfolg": "Es gab bereits ein Ticket, das ohne Erfolg blieb",
+    "Unter Beobachtung": "Scheint behoben, wird aber beobachtet, weil es wieder auftreten kann",
 }
+# Filter-Schlüssel und CSS-Klasse je Zusatz
+ZUSATZ_KEY = {"Verzögerung": "verzoegerung", "Ohne Erfolg": "ohne_erfolg",
+              "Unter Beobachtung": "beobachtung"}
+ZUSATZ_CSS = {"Verzögerung": "z-verz", "Ohne Erfolg": "z-ohne",
+              "Unter Beobachtung": "z-beob"}
 STATUS_CSS = {STATUS[0]: "rot", STATUS[1]: "gelb", STATUS[2]: "gruen"}
 FILTER = {
     "offen": ("Alle offenen", OFFEN),
@@ -41,6 +47,7 @@ FILTER = {
     "wird": ("Wird behoben", [STATUS[1]]),
     "verzoegerung": ("Verzögerung", [STATUS[1]]),
     "ohne_erfolg": ("Ohne Erfolg", [STATUS[1]]),
+    "beobachtung": ("Beobachtung", [STATUS[1]]),
     "behoben": ("Behoben", [STATUS[2]]),
     "alle": ("Alle", STATUS),
 }
@@ -234,7 +241,8 @@ def f_kurzname(name, code):
 def globals_():
     return {"STATUS": STATUS, "STATUS_CSS": STATUS_CSS, "heute": heute(),
             "IMPORT_HINWEIS": IMPORT_HINWEIS, "APP_VERSION": APP_VERSION,
-            "ZUSATZ": ZUSATZ, "ZUSATZ_INFO": ZUSATZ_INFO,
+            "ZUSATZ": ZUSATZ, "ZUSATZ_INFO": ZUSATZ_INFO, "ZUSATZ_KEY": ZUSATZ_KEY,
+            "ZUSATZ_CSS": ZUSATZ_CSS,
             "db_leer": ist_leer()}
 
 
@@ -252,9 +260,9 @@ def uebersicht():
     sql = VORGANG_LISTE_SQL + " WHERE s.archiviert=0 AND v.status IN (%s)" % (
         ",".join("?" * len(statuse)))
     params = list(statuse)
-    if fkey in ("verzoegerung", "ohne_erfolg"):
+    if fkey in ZUSATZ_KEY.values():
         sql += " AND v.zusatz=?"
-        params.append(FILTER[fkey][0])
+        params.append({k: z for z, k in ZUSATZ_KEY.items()}[fkey])
     if q:
         sql += (" AND (s.code LIKE ? OR s.name LIKE ? OR v.beschreibung LIKE ?"
                 " OR v.ticket_id LIKE ?)")
@@ -279,8 +287,7 @@ def uebersicht():
         "offen": zahlen[STATUS[0]] + zahlen[STATUS[1]],
         "besteht": zahlen[STATUS[0]], "wird": zahlen[STATUS[1]],
         "behoben": zahlen[STATUS[2]], "alle": sum(zahlen.values()),
-        "verzoegerung": zusatz_zahlen["Verzögerung"],
-        "ohne_erfolg": zusatz_zahlen["Ohne Erfolg"],
+        **{ZUSATZ_KEY[z]: n for z, n in zusatz_zahlen.items()},
     }
     standorte_offen = len({v["standort_id"] for v in vorgaenge
                            if v["status"] in OFFEN})
