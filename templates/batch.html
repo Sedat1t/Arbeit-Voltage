@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import badge, kbadge, ztag, seit, zusatz_feld with context %}
+{% from "_macros.html" import badge, kbadge, ztag, seit, zusatz_feld, kopieren with context %}
 {% block titel %}Batch{% endblock %}
 {% block inhalt %}
 <div class="titelzeile"><h1>Batch</h1></div>
@@ -41,13 +41,13 @@
     {% set s = g.s %}
     {% if not g.vorgaenge %}
     <tr onclick="location.href='{{ url_for('standort_detail', sid=s.id) }}'">
-      <td class="eng"><b>{{ s.code }}</b> <span class="leise">{{ s.name|kurzname(s.code) }}</span>{% if s.archiviert %} <span class="badge grau">archiviert</span>{% endif %}</td>
+      <td class="eng">{{ kopieren(s.code) }}<b>{{ s.code }}</b> <span class="leise">{{ s.name|kurzname(s.code) }}</span>{% if s.archiviert %} <span class="badge grau">archiviert</span>{% endif %}</td>
       <td colspan="5" class="leise">keine Vorgänge</td>
     </tr>
     {% endif %}
     {% for v in g.vorgaenge %}
     <tr class="zeile-{{ STATUS_CSS.get(v.status) }} {{ 'erledigt' if v.status not in STATUS[:2] }}" onclick="location.href='{{ url_for('vorgang_detail', vid=v.id) }}'">
-      <td class="eng" title="{{ s.code }} · {{ s.name }}">{% if loop.first %}<b>{{ s.code }}</b> <span class="leise">{{ s.name|kurzname(s.code) }}</span>{% if s.archiviert %} <span class="badge grau">archiviert</span>{% endif %}{% endif %}</td>
+      <td class="eng" title="{{ s.code }} · {{ s.name }}">{% if loop.first %}{{ kopieren(s.code) }}<b>{{ s.code }}</b> <span class="leise">{{ s.name|kurzname(s.code) }}</span>{% if s.archiviert %} <span class="badge grau">archiviert</span>{% endif %}{% endif %}</td>
       <td class="eng" title="{{ v.beschreibung }}">{{ v.beschreibung }}</td>
       <td class="eng">{{ kbadge(v.status, v.zusatz) }}</td>
       <td class="zahl" {% if v.seit %}title="seit {{ v.seit|datum }}"{% endif %}>{% if v.seit %}{{ v.seit|tage_kurz }} T{% else %}<span class="leise">–</span>{% endif %}</td>

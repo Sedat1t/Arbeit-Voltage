@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% from "_macros.html" import badge, kbadge, ztag, seit, zusatz_feld with context %}
+{% from "_macros.html" import badge, kbadge, ztag, seit, zusatz_feld, kopieren with context %}
 {% block titel %}{{ s.code }}{% endblock %}
 {% block inhalt %}
 <div class="titelzeile">
-  <div><h1>{{ s.code }}</h1><div class="leise">{{ s.name }}</div></div>
+  <div><h1>{{ s.code }} {{ kopieren(s.code) }}</h1><div class="leise">{{ s.name }}</div></div>
   <a class="knopf primaer" href="{{ url_for('vorgang_neu', standort=s.id) }}">+ Vorgang für diesen Standort</a>
 </div>
 {% if s.archiviert %}

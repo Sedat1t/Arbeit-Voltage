@@ -1,3 +1,6 @@
+{% macro kopieren(text, titel='Standort-ID kopieren') -%}
+<button type="button" class="kopier" data-kopie="{{ text }}" title="{{ titel }}" aria-label="{{ titel }}" onclick="kopieren(event, this)"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11 3.5V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+{%- endmacro %}
 {% macro ztag(zusatz) -%}
 {% if zusatz %}<span class="ztag {{ 'z-verz' if zusatz == 'Verzögerung' else 'z-ohne' }}" title="{{ ZUSATZ_INFO.get(zusatz, '') }}">{{ zusatz }}</span>{% endif %}
 {%- endmacro %}

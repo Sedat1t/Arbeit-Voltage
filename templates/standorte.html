@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block titel %}Standorte{% endblock %}
+{% from "_macros.html" import kopieren with context %}
 {% block inhalt %}
 <div class="titelzeile">
   <h1>Standorte</h1>
@@ -20,7 +21,7 @@
   <tbody>
   {% for s in standorte %}
     <tr onclick="location.href='{{ url_for('standort_detail', sid=s.id) }}'" class="{{ 'archiviert' if s.archiviert }}">
-      <td><b>{{ s.code }}</b>{% if s.archiviert %} <span class="badge grau">archiviert</span>{% endif %}</td>
+      <td>{{ kopieren(s.code) }}<b>{{ s.code }}</b>{% if s.archiviert %} <span class="badge grau">archiviert</span>{% endif %}</td>
       <td>{{ s.name }}</td>
       <td>{% if s.offen %}<span class="badge rot">{{ s.offen }} offen</span>{% else %}<span class="leise">–</span>{% endif %}</td>
       <td>{{ s.gesamt }}</td>

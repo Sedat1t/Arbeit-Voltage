@@ -147,3 +147,12 @@ table.kompakt{table-layout:fixed;font-size:14px}
 .chip.chip-unter{padding:4px 9px;font-size:13px}
 .filterleiste.klebend input[type=search]{min-width:150px}
 .zusatz-hilfe{display:block;font-weight:400;font-size:12px;color:var(--leise);margin-top:4px}
+
+/* ---- Standort-ID kopieren ---- */
+.kopier{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin-right:4px;padding:0;border:1px solid transparent;border-radius:5px;background:none;color:#94a3b8;cursor:pointer;vertical-align:-5px}
+.kopier:hover{color:var(--akzent);background:#eff6ff;border-color:#bfdbfe}
+.kopier.kopiert{color:var(--gruen);background:var(--gruen-bg);border-color:#86efac}
+h1 .kopier{vertical-align:2px}
+#kopier-hinweis{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#0f172a;color:#fff;padding:8px 16px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;z-index:20}
+#kopier-hinweis.sichtbar{opacity:1;transform:translateX(-50%) translateY(0)}
+.kompakt .kopier{width:20px;height:18px;vertical-align:-3px;margin:-2px 3px -2px -2px}

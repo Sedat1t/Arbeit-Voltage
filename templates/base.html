@@ -27,6 +27,32 @@
 </main>
 <footer class="fuss">Voltage-Tool · Version {{ APP_VERSION }}</footer>
 <script>
+// In die Zwischenablage kopieren (Knöpfe mit data-kopie); Klick öffnet nicht die Zeile
+function kopieren(ev, knopf) {
+  ev.stopPropagation(); ev.preventDefault();
+  var text = knopf.getAttribute('data-kopie');
+  function fertig() {
+    knopf.classList.add('kopiert');
+    var alt = knopf.getAttribute('title');
+    knopf.setAttribute('title', 'Kopiert: ' + text.split('\n').length + (text.indexOf('\n') > -1 ? ' IDs' : ' – ' + text));
+    zeigeHinweis(text.indexOf('\n') > -1 ? text.split('\n').length + ' Standort-IDs kopiert' : text + ' kopiert');
+    setTimeout(function () { knopf.classList.remove('kopiert'); knopf.setAttribute('title', alt); }, 1500);
+  }
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(fertig, function () { ersatz(text); fertig(); });
+  } else { ersatz(text); fertig(); }
+}
+function ersatz(text) {
+  var t = document.createElement('textarea'); t.value = text;
+  t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t);
+  t.select(); document.execCommand('copy'); document.body.removeChild(t);
+}
+function zeigeHinweis(msg) {
+  var h = document.getElementById('kopier-hinweis');
+  if (!h) { h = document.createElement('div'); h.id = 'kopier-hinweis'; document.body.appendChild(h); }
+  h.textContent = '✓ ' + msg; h.classList.add('sichtbar');
+  clearTimeout(h._t); h._t = setTimeout(function () { h.classList.remove('sichtbar'); }, 1600);
+}
 // Feld "Zusatz" nur zeigen, wenn im selben Formular "Problem wird behoben" gewählt ist
 document.querySelectorAll('form').forEach(function (form) {
   var sel = form.querySelector('select[name=status]');

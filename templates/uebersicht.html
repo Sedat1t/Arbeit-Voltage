@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block titel %}Übersicht{% endblock %}
-{% from "_macros.html" import kbadge with context %}
+{% from "_macros.html" import kbadge, kopieren with context %}
 {% block inhalt %}
 <div class="kennzahlen">
   <a class="kz rot" href="?status=besteht"><b>{{ zahlen.besteht }}</b>Problem besteht</a>
@@ -18,7 +18,9 @@
   <input type="hidden" name="status" value="{{ fkey }}">
 </form>
 
-<p class="leise klein zusatz">{{ vorgaenge|length }} Vorgänge{% if fkey == 'offen' %} an {{ standorte_offen }} Standorten{% endif %} · sortiert: schlimmste und älteste zuerst · <span class="frisch-legende">●</span> = in den letzten 7 Tagen aktualisiert · archivierte Standorte ausgeblendet</p>
+<p class="leise klein zusatz">{{ vorgaenge|length }} Vorgänge{% if fkey == 'offen' %} an {{ standorte_offen }} Standorten{% endif %} · sortiert: schlimmste und älteste zuerst · <span class="frisch-legende">●</span> = in den letzten 7 Tagen aktualisiert · archivierte Standorte ausgeblendet
+{% if vorgaenge %}{% set ids = [] %}{% for v in vorgaenge %}{% if v.code not in ids %}{% set _ = ids.append(v.code) %}{% endif %}{% endfor %}
+ · <button type="button" class="link-knopf kopier-alle" data-kopie="{{ ids|join('\n') }}" onclick="kopieren(event, this)" title="Alle Standort-IDs dieser Liste kopieren, eine pro Zeile – z. B. für Excel oder die Batch-Suche">Alle {{ ids|length }} Standort-IDs kopieren</button>{% endif %}</p>
 
 {% if vorgaenge %}
 <table class="liste kompakt klickbar">
@@ -32,7 +34,7 @@
     {% set alter = v.letzt_datum|tage_kurz %}
     {% set frisch = alter is not none and alter <= 7 and kommentar and not (v.letzt_kommentar or '').endswith(IMPORT_HINWEIS) %}
     <tr class="zeile-{{ STATUS_CSS.get(v.status) }}" onclick="location.href='{{ url_for('vorgang_detail', vid=v.id) }}'">
-      <td class="eng" title="{{ v.code }} · {{ v.name }}"><a href="{{ url_for('standort_detail', sid=v.standort_id) }}" onclick="event.stopPropagation()"><b>{{ v.code }}</b></a> <span class="leise">{{ v.name|kurzname(v.code) }}</span></td>
+      <td class="eng" title="{{ v.code }} · {{ v.name }}">{{ kopieren(v.code) }}<a href="{{ url_for('standort_detail', sid=v.standort_id) }}" onclick="event.stopPropagation()"><b>{{ v.code }}</b></a> <span class="leise">{{ v.name|kurzname(v.code) }}</span></td>
       <td class="eng" title="{{ v.beschreibung }}">{{ v.beschreibung }}</td>
       <td class="eng">{{ kbadge(v.status, v.zusatz) }}</td>
       <td class="zahl" {% if v.seit %}title="seit {{ v.seit|datum }}"{% endif %}>{% if v.seit %}{{ v.seit|tage_kurz }} T{% else %}<span class="leise">–</span>{% endif %}</td>
