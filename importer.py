@@ -88,6 +88,13 @@ def lese_datei(datei, dateiname=""):
                        "„MO Name“) gefunden.")
 
 
+def mit_kennung(name, code):
+    """Hängt wie in der Projekt-Liste „ - KENNUNG“ an den Namen an (falls noch nicht da)."""
+    if not name or name.upper().rstrip().endswith(code.upper()):
+        return name
+    return f"{name} - {code}"
+
+
 def datum_aus_dateiname(name):
     """CurrentAlarms20261215122242492.xlsx -> 2026-12-15"""
     m = re.search(r"(20\d{2})(\d{2})(\d{2})", name or "")
@@ -123,7 +130,7 @@ def _alarm_gruppen(ws, kopf, mo, weitere):
             continue
         code = m[1].upper()
         teile = mo_name.split("_")
-        name = teile[1].strip() if len(teile) >= 2 else ""
+        name = mit_kennung(teile[1].strip() if len(teile) >= 2 else "", code)
         g = gruppen.setdefault(code, {"code": code, "name": name, "anzahl": 0,
                                       "mo_namen": [], "details": []})
         g["anzahl"] += 1
@@ -307,7 +314,7 @@ def speichere_karten(conn, karten, jetzt, heute, STATUS, zusatz_fuer, parse_datu
             continue
         s = conn.execute("SELECT * FROM standort WHERE code=? COLLATE NOCASE",
                          (code,)).fetchone()
-        name = (k.get("name") or "").strip()
+        name = mit_kennung((k.get("name") or "").strip(), code)
         skommentar = (k.get("standort_kommentar") or "").strip()
         if s is None:
             sid = conn.execute(
