@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import badge, seit with context %}
+{% from "_macros.html" import badge, kbadge, ztag, seit, zusatz_feld with context %}
 {% block titel %}{{ s.code }}{% endblock %}
 {% block inhalt %}
 <div class="titelzeile">
@@ -18,7 +18,7 @@
   {% for v in vorgaenge %}
     <tr onclick="location.href='{{ url_for('vorgang_detail', vid=v.id) }}'">
       <td>{{ v.beschreibung }}</td>
-      <td>{{ badge(v.status) }}</td>
+      <td>{{ badge(v.status, v.zusatz) }}</td>
       <td class="nowrap">{{ seit(v.seit) }}</td>
       <td><span class="leise klein">{{ v.letzt_datum|datum }}</span><div class="stand">{{ v.letzt_kommentar }}</div></td>
       <td class="klein">{{ v.ticket_id }}{% if v.ticket %}<div class="leise">{{ v.ticket }}</div>{% endif %}</td>

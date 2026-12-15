@@ -24,15 +24,23 @@ import importer
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE, "daten.db")
 HOST, PORT = "127.0.0.1", 5055
-APP_VERSION = "1.5"  # bei jeder Änderung erhöhen: alte laufende Fenster werden dann ersetzt
+APP_VERSION = "1.6"  # bei jeder Änderung erhöhen: alte laufende Fenster werden dann ersetzt
 
 STATUS = ["Problem besteht", "Problem wird behoben", "Problem wurde behoben"]
 OFFEN = STATUS[:2]
+# Zusatzangabe, nur bei "Problem wird behoben"
+ZUSATZ = ["Verzögerung", "Ohne Erfolg"]
+ZUSATZ_INFO = {
+    "Verzögerung": "Ticket ist angelegt, kann aber nicht unmittelbar bearbeitet werden",
+    "Ohne Erfolg": "Es gab bereits ein Ticket, das ohne Erfolg blieb",
+}
 STATUS_CSS = {STATUS[0]: "rot", STATUS[1]: "gelb", STATUS[2]: "gruen"}
 FILTER = {
     "offen": ("Alle offenen", OFFEN),
     "besteht": ("Problem besteht", [STATUS[0]]),
     "wird": ("Wird behoben", [STATUS[1]]),
+    "verzoegerung": ("Verzögerung", [STATUS[1]]),
+    "ohne_erfolg": ("Ohne Erfolg", [STATUS[1]]),
     "behoben": ("Behoben", [STATUS[2]]),
     "alle": ("Alle", STATUS),
 }
@@ -54,6 +62,7 @@ CREATE TABLE IF NOT EXISTS vorgang (
     ticket       TEXT NOT NULL DEFAULT '',
     ticket_id    TEXT NOT NULL DEFAULT '',
     status       TEXT NOT NULL,
+    zusatz       TEXT NOT NULL DEFAULT '',
     seit         TEXT,
     angelegt_am  TEXT NOT NULL
 );
@@ -63,6 +72,8 @@ CREATE TABLE IF NOT EXISTS historie (
     datum        TEXT NOT NULL,
     status_alt   TEXT,
     status_neu   TEXT NOT NULL,
+    zusatz_alt   TEXT,
+    zusatz_neu   TEXT NOT NULL DEFAULT '',
     kommentar    TEXT NOT NULL,
     erfasst_am   TEXT NOT NULL,
     bearbeitet_am TEXT
@@ -98,6 +109,13 @@ def init_db():
         spalten = {r[1] for r in conn.execute("PRAGMA table_info(historie)")}
         if "bearbeitet_am" not in spalten:
             conn.execute("ALTER TABLE historie ADD COLUMN bearbeitet_am TEXT")
+        if "zusatz_neu" not in spalten:
+            conn.execute("ALTER TABLE historie ADD COLUMN zusatz_alt TEXT")
+            conn.execute("ALTER TABLE historie ADD COLUMN zusatz_neu TEXT NOT NULL "
+                         "DEFAULT ''")
+        if "zusatz" not in {r[1] for r in conn.execute("PRAGMA table_info(vorgang)")}:
+            conn.execute("ALTER TABLE vorgang ADD COLUMN zusatz TEXT NOT NULL "
+                         "DEFAULT ''")
 
 
 def jetzt():
@@ -106,6 +124,16 @@ def jetzt():
 
 def heute():
     return date.today().isoformat()
+
+
+def zusatz_fuer(status, zusatz):
+    """Zusatz gilt nur bei 'Problem wird behoben', sonst leer."""
+    zusatz = (zusatz or "").strip()
+    return zusatz if status == STATUS[1] and zusatz in ZUSATZ else ""
+
+
+def status_text(status, zusatz=""):
+    return f"{status} ({zusatz})" if zusatz else status
 
 
 def parse_datum(text):
@@ -206,6 +234,7 @@ def f_kurzname(name, code):
 def globals_():
     return {"STATUS": STATUS, "STATUS_CSS": STATUS_CSS, "heute": heute(),
             "IMPORT_HINWEIS": IMPORT_HINWEIS, "APP_VERSION": APP_VERSION,
+            "ZUSATZ": ZUSATZ, "ZUSATZ_INFO": ZUSATZ_INFO,
             "db_leer": ist_leer()}
 
 
@@ -223,6 +252,9 @@ def uebersicht():
     sql = VORGANG_LISTE_SQL + " WHERE s.archiviert=0 AND v.status IN (%s)" % (
         ",".join("?" * len(statuse)))
     params = list(statuse)
+    if fkey in ("verzoegerung", "ohne_erfolg"):
+        sql += " AND v.zusatz=?"
+        params.append(FILTER[fkey][0])
     if q:
         sql += (" AND (s.code LIKE ? OR s.name LIKE ? OR v.beschreibung LIKE ?"
                 " OR v.ticket_id LIKE ?)")
@@ -236,10 +268,19 @@ def uebersicht():
             "SELECT v.status, COUNT(*) n FROM vorgang v JOIN standort s "
             "ON s.id=v.standort_id WHERE s.archiviert=0 GROUP BY v.status"):
         zahlen[row["status"]] = row["n"]
+    zusatz_zahlen = {z: 0 for z in ZUSATZ}
+    for row in db().execute(
+            "SELECT v.zusatz, COUNT(*) n FROM vorgang v JOIN standort s "
+            "ON s.id=v.standort_id WHERE s.archiviert=0 AND v.status=? "
+            "AND v.zusatz<>'' GROUP BY v.zusatz", (STATUS[1],)):
+        if row["zusatz"] in zusatz_zahlen:
+            zusatz_zahlen[row["zusatz"]] = row["n"]
     zahlen_filter = {
         "offen": zahlen[STATUS[0]] + zahlen[STATUS[1]],
         "besteht": zahlen[STATUS[0]], "wird": zahlen[STATUS[1]],
         "behoben": zahlen[STATUS[2]], "alle": sum(zahlen.values()),
+        "verzoegerung": zusatz_zahlen["Verzögerung"],
+        "ohne_erfolg": zusatz_zahlen["Ohne Erfolg"],
     }
     standorte_offen = len({v["standort_id"] for v in vorgaenge
                            if v["status"] in OFFEN})
@@ -349,7 +390,7 @@ def standort_archiv(sid):
 def vorgang_formdaten():
     return {k: request.form.get(k, "").strip()
             for k in ("standort", "beschreibung", "ticket", "ticket_id",
-                      "status", "seit", "kommentar")}
+                      "status", "zusatz", "seit", "kommentar")}
 
 
 @app.route("/vorgang/neu", methods=["GET", "POST"])
@@ -358,7 +399,7 @@ def vorgang_neu():
         "SELECT id, code, name FROM standort WHERE archiviert=0 ORDER BY code"
     ).fetchall()
     d = {"standort": "", "beschreibung": "", "ticket": "", "ticket_id": "",
-         "status": STATUS[0], "seit": heute(), "kommentar": ""}
+         "status": STATUS[0], "zusatz": "", "seit": heute(), "kommentar": ""}
     sid = request.args.get("standort", type=int)
     if sid:
         s = db().execute("SELECT code FROM standort WHERE id=?", (sid,)).fetchone()
@@ -381,19 +422,20 @@ def vorgang_neu():
         elif not seit:
             flash("Bitte ein gültiges Datum für „Besteht seit“ angeben.", "fehler")
         else:
+            zusatz = zusatz_fuer(d["status"], d["zusatz"])
             cur = db().execute(
                 "INSERT INTO vorgang(standort_id,beschreibung,ticket,ticket_id,"
-                "status,seit,angelegt_am) VALUES (?,?,?,?,?,?,?)",
+                "status,zusatz,seit,angelegt_am) VALUES (?,?,?,?,?,?,?,?)",
                 (s["id"], d["beschreibung"], d["ticket"], d["ticket_id"],
-                 d["status"], seit, jetzt()))
+                 d["status"], zusatz, seit, jetzt()))
             vid = cur.lastrowid
             kommentar = "Vorgang angelegt"
             if d["kommentar"]:
                 kommentar += ": " + d["kommentar"]
             db().execute(
                 "INSERT INTO historie(vorgang_id,datum,status_alt,status_neu,"
-                "kommentar,erfasst_am) VALUES (?,?,?,?,?,?)",
-                (vid, seit, None, d["status"], kommentar, jetzt()))
+                "zusatz_neu,kommentar,erfasst_am) VALUES (?,?,?,?,?,?,?)",
+                (vid, seit, None, d["status"], zusatz, kommentar, jetzt()))
             db().commit()
             flash(f"Vorgang für {s['code']} angelegt.", "ok")
             if request.form.get("weiter"):
@@ -407,7 +449,8 @@ def vorgang_seite(vid, status_form=None):
     historie = db().execute(
         "SELECT * FROM historie WHERE vorgang_id=? ORDER BY datum DESC, id DESC",
         (vid,)).fetchall()
-    sf = status_form or {"status": v["status"], "datum": heute(), "kommentar": ""}
+    sf = status_form or {"status": v["status"], "zusatz": v["zusatz"],
+                         "datum": heute(), "kommentar": ""}
     return render_template("vorgang.html", v=v, historie=historie, sf=sf)
 
 
@@ -419,7 +462,8 @@ def vorgang_detail(vid):
 @app.route("/vorgang/<int:vid>/status", methods=["POST"])
 def vorgang_status(vid):
     v = vorgang_oder_404(vid)
-    sf = {k: request.form.get(k, "").strip() for k in ("status", "datum", "kommentar")}
+    sf = {k: request.form.get(k, "").strip()
+          for k in ("status", "zusatz", "datum", "kommentar")}
     datum = parse_datum(sf["datum"])
     fehler = None
     if sf["status"] not in STATUS:
@@ -432,14 +476,18 @@ def vorgang_status(vid):
         flash(fehler, "fehler")
         return vorgang_seite(vid, sf), 400
 
+    zusatz = zusatz_fuer(sf["status"], sf["zusatz"])
     db().execute(
-        "INSERT INTO historie(vorgang_id,datum,status_alt,status_neu,kommentar,"
-        "erfasst_am) VALUES (?,?,?,?,?,?)",
-        (vid, datum, v["status"], sf["status"], sf["kommentar"], jetzt()))
-    db().execute("UPDATE vorgang SET status=? WHERE id=?", (sf["status"], vid))
+        "INSERT INTO historie(vorgang_id,datum,status_alt,status_neu,zusatz_alt,"
+        "zusatz_neu,kommentar,erfasst_am) VALUES (?,?,?,?,?,?,?,?)",
+        (vid, datum, v["status"], sf["status"], v["zusatz"], zusatz,
+         sf["kommentar"], jetzt()))
+    db().execute("UPDATE vorgang SET status=?, zusatz=? WHERE id=?",
+                 (sf["status"], zusatz, vid))
     db().commit()
-    if sf["status"] != v["status"]:
-        flash(f"Status geändert: {v['status']} → {sf['status']}.", "ok")
+    alt, neu = status_text(v["status"], v["zusatz"]), status_text(sf["status"], zusatz)
+    if alt != neu:
+        flash(f"Status geändert: {alt} → {neu}.", "ok")
     else:
         flash("Neuer Stand gespeichert.", "ok")
     return redirect(url_for("vorgang_detail", vid=vid))
@@ -476,13 +524,15 @@ def eintrag_oder_404(hid):
 def verlauf_neu_verketten(vid):
     """Nach Bearbeiten/Löschen: 'vorher'-Status jedes Eintrags und den aktuellen
     Status des Vorgangs aus der (zeitlich sortierten) Historie neu ableiten."""
-    vorher = None
-    for r in db().execute("SELECT id, status_neu FROM historie WHERE vorgang_id=? "
-                          "ORDER BY datum, id", (vid,)).fetchall():
-        db().execute("UPDATE historie SET status_alt=? WHERE id=?", (vorher, r["id"]))
-        vorher = r["status_neu"]
+    vorher, vorher_zusatz = None, None
+    for r in db().execute("SELECT id, status_neu, zusatz_neu FROM historie "
+                          "WHERE vorgang_id=? ORDER BY datum, id", (vid,)).fetchall():
+        db().execute("UPDATE historie SET status_alt=?, zusatz_alt=? WHERE id=?",
+                     (vorher, vorher_zusatz, r["id"]))
+        vorher, vorher_zusatz = r["status_neu"], r["zusatz_neu"]
     if vorher:
-        db().execute("UPDATE vorgang SET status=? WHERE id=?", (vorher, vid))
+        db().execute("UPDATE vorgang SET status=?, zusatz=? WHERE id=?",
+                     (vorher, vorher_zusatz or "", vid))
 
 
 @app.route("/verlauf/<int:hid>/bearbeiten", methods=["POST"])
@@ -498,9 +548,10 @@ def verlauf_bearbeiten(hid):
     elif not kommentar:
         flash("Der Kommentar darf nicht leer sein.", "fehler")
     else:
-        db().execute("UPDATE historie SET status_neu=?, datum=?, kommentar=?, "
-                     "bearbeitet_am=? WHERE id=?",
-                     (status, datum, kommentar, jetzt(), hid))
+        db().execute("UPDATE historie SET status_neu=?, zusatz_neu=?, datum=?, "
+                     "kommentar=?, bearbeitet_am=? WHERE id=?",
+                     (status, zusatz_fuer(status, request.form.get("zusatz")), datum,
+                      kommentar, jetzt(), hid))
         verlauf_neu_verketten(h["vorgang_id"])
         db().commit()
         flash("Eintrag im Verlauf geändert.", "ok")
@@ -566,6 +617,7 @@ def batch_erfassen():
         "zeilen": f.get("zeilen", request.args.get("ids", "").replace(",", "\n")),
         "beschreibung": f.get("beschreibung", "").strip(),
         "status": f.get("status", STATUS[0]),
+        "zusatz": f.get("zusatz", ""),
         "seit": f.get("seit", heute()),
         "ticket": f.get("ticket", "").strip(),
         "kommentar": f.get("kommentar", "").strip(),
@@ -630,18 +682,19 @@ def batch_erfassen():
                         sid = vorhanden["id"] if vorhanden else db().execute(
                             "INSERT INTO standort(code,angelegt_am) VALUES (?,?)",
                             (z["code"], jetzt())).lastrowid
+                    zusatz = zusatz_fuer(d["status"], d["zusatz"])
                     vid = db().execute(
                         "INSERT INTO vorgang(standort_id,beschreibung,ticket,ticket_id,"
-                        "status,seit,angelegt_am) VALUES (?,?,?,?,?,?,?)",
+                        "status,zusatz,seit,angelegt_am) VALUES (?,?,?,?,?,?,?,?)",
                         (sid, z["problem"], d["ticket"], z["ticket_id"], d["status"],
-                         seit, jetzt())).lastrowid
+                         zusatz, seit, jetzt())).lastrowid
                     kommentar = "Vorgang angelegt (Batch)"
                     if d["kommentar"]:
                         kommentar += ": " + d["kommentar"]
                     db().execute(
                         "INSERT INTO historie(vorgang_id,datum,status_alt,status_neu,"
-                        "kommentar,erfasst_am) VALUES (?,?,?,?,?,?)",
-                        (vid, seit, None, d["status"], kommentar, jetzt()))
+                        "zusatz_neu,kommentar,erfasst_am) VALUES (?,?,?,?,?,?,?)",
+                        (vid, seit, None, d["status"], zusatz, kommentar, jetzt()))
                 db().commit()
                 uebersprungen = len(vorschau) - len(gueltig)
                 flash(f"{len(gueltig)} Vorgänge angelegt."

@@ -26,5 +26,20 @@
   {% block inhalt %}{% endblock %}
 </main>
 <footer class="fuss">Voltage-Tool · Version {{ APP_VERSION }}</footer>
+<script>
+// Feld "Zusatz" nur zeigen, wenn im selben Formular "Problem wird behoben" gewählt ist
+document.querySelectorAll('form').forEach(function (form) {
+  var sel = form.querySelector('select[name=status]');
+  var feld = form.querySelector('.zusatz-feld');
+  if (!sel || !feld) return;
+  function pruefen() {
+    var an = sel.value === 'Problem wird behoben';
+    feld.style.display = an ? '' : 'none';
+    if (!an) feld.querySelector('select').value = '';
+  }
+  sel.addEventListener('change', pruefen);
+  pruefen();
+});
+</script>
 </body>
 </html>

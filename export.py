@@ -8,7 +8,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 UEBERSICHT_SQL = """
-SELECT s.code, s.name, v.beschreibung, v.status, v.seit, v.ticket, v.ticket_id,
+SELECT s.code, s.name, v.beschreibung, v.status, v.zusatz, v.seit, v.ticket, v.ticket_id,
   (SELECT h.datum FROM historie h WHERE h.vorgang_id=v.id
      ORDER BY h.datum DESC, h.id DESC LIMIT 1) AS letzt_datum,
   (SELECT h.kommentar FROM historie h WHERE h.vorgang_id=v.id
@@ -18,7 +18,7 @@ SELECT s.code, s.name, v.beschreibung, v.status, v.seit, v.ticket, v.ticket_id,
 FROM standort s LEFT JOIN vorgang v ON v.standort_id = s.id
 ORDER BY s.archiviert, s.code, v.id
 """
-UEBERSICHT_KOPF = ["Standort", "Name", "Problem", "Status", "Besteht seit",
+UEBERSICHT_KOPF = ["Standort", "Name", "Problem", "Status", "Zusatz", "Besteht seit",
                    "Ticket", "Ticket ID", "Letzter Stand (Datum)",
                    "Letzter Kommentar", "Standort-Kommentar", "Archiviert"]
 DATUMS_SPALTEN = {"seit", "letzt_datum", "datum", "archiviert_am"}
@@ -66,12 +66,12 @@ def excel(conn):
     _blatt(wb, "Übersicht", UEBERSICHT_KOPF, zeilen)
     for titel, sql in [
         ("Standorte", "SELECT * FROM standort ORDER BY code"),
-        ("Vorgänge", "SELECT v.id, s.code AS standort, v.beschreibung, v.status, "
+        ("Vorgänge", "SELECT v.id, s.code AS standort, v.beschreibung, v.status, v.zusatz, "
                      "v.seit, v.ticket, v.ticket_id, v.angelegt_am "
                      "FROM vorgang v JOIN standort s ON s.id=v.standort_id "
                      "ORDER BY s.code, v.id"),
         ("Historie", "SELECT h.id, h.vorgang_id, s.code AS standort, h.datum, "
-                     "h.status_alt, h.status_neu, h.kommentar, h.erfasst_am, h.bearbeitet_am "
+                     "h.status_alt, h.status_neu, h.zusatz_alt, h.zusatz_neu, h.kommentar, h.erfasst_am, h.bearbeitet_am "
                      "FROM historie h JOIN vorgang v ON v.id=h.vorgang_id "
                      "JOIN standort s ON s.id=v.standort_id "
                      "ORDER BY s.code, h.vorgang_id, h.datum, h.id"),

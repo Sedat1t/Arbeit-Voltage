@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import badge, seit with context %}
+{% from "_macros.html" import badge, kbadge, ztag, seit, zusatz_feld with context %}
 {% block titel %}Batch{% endblock %}
 {% block inhalt %}
 <div class="titelzeile"><h1>Batch</h1></div>
@@ -49,7 +49,7 @@
     <tr class="zeile-{{ STATUS_CSS.get(v.status) }} {{ 'erledigt' if v.status not in STATUS[:2] }}" onclick="location.href='{{ url_for('vorgang_detail', vid=v.id) }}'">
       <td class="eng" title="{{ s.code }} · {{ s.name }}">{% if loop.first %}<b>{{ s.code }}</b> <span class="leise">{{ s.name|kurzname(s.code) }}</span>{% if s.archiviert %} <span class="badge grau">archiviert</span>{% endif %}{% endif %}</td>
       <td class="eng" title="{{ v.beschreibung }}">{{ v.beschreibung }}</td>
-      <td><span class="badge klein-badge {{ STATUS_CSS.get(v.status) }}">{{ v.status|replace('Problem ', '') }}</span></td>
+      <td class="eng">{{ kbadge(v.status, v.zusatz) }}</td>
       <td class="zahl" {% if v.seit %}title="seit {{ v.seit|datum }}"{% endif %}>{% if v.seit %}{{ v.seit|tage_kurz }} T{% else %}<span class="leise">–</span>{% endif %}</td>
       <td title="{{ v.letzt_datum|datum }}: {{ v.letzt_kommentar }}"><div class="stand2"><span class="stand-datum">{{ v.letzt_datum|datum }}</span> {{ (v.letzt_kommentar|ohne_import) or 'aus Excel importiert' }}</div></td>
       <td class="ticket eng" title="{{ v.ticket_id }}">{{ v.ticket_id }}</td>
@@ -73,6 +73,7 @@
     <label>Status
       <select name="status">{% for st in STATUS %}<option {{ 'selected' if st == d.status }}>{{ st }}</option>{% endfor %}</select>
     </label>
+    {{ zusatz_feld(d.zusatz) }}
     <label>Besteht seit *<input type="date" name="seit" value="{{ d.seit }}" required></label>
   </div>
   <div class="zweispaltig">

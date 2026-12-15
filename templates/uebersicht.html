@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block titel %}Übersicht{% endblock %}
+{% from "_macros.html" import kbadge with context %}
 {% block inhalt %}
 <div class="kennzahlen">
   <a class="kz rot" href="?status=besteht"><b>{{ zahlen.besteht }}</b>Problem besteht</a>
@@ -10,10 +11,10 @@
 <form class="filterleiste klebend" method="get">
   <div class="chips">
     {% for key, (label, _) in FILTER.items() %}
-      <a class="chip {{ 'an' if key == fkey }} chip-{{ key }}" href="?status={{ key }}{% if q %}&q={{ q|urlencode }}{% endif %}">{% if key in ('besteht','wird','behoben') %}<i class="punkt"></i>{% endif %}{{ label }} <span>{{ zahlen[key] }}</span></a>
+      <a class="chip {{ 'an' if key == fkey }} chip-{{ key }} {{ 'chip-unter' if key in ('verzoegerung','ohne_erfolg') }}" href="?status={{ key }}{% if q %}&q={{ q|urlencode }}{% endif %}">{% if key in ('besteht','wird','behoben') %}<i class="punkt"></i>{% elif key in ('verzoegerung','ohne_erfolg') %}<i class="unterpunkt">↳</i>{% endif %}{{ label }} <span>{{ zahlen[key] }}</span></a>
     {% endfor %}
   </div>
-  <input type="search" name="q" value="{{ q }}" placeholder="Suchen: Standort, Name, Problem, Ticket-ID …">
+  <input type="search" name="q" value="{{ q }}" placeholder="Suchen …" title="Standort, Name, Problem oder Ticket-ID">
   <input type="hidden" name="status" value="{{ fkey }}">
 </form>
 
@@ -33,7 +34,7 @@
     <tr class="zeile-{{ STATUS_CSS.get(v.status) }}" onclick="location.href='{{ url_for('vorgang_detail', vid=v.id) }}'">
       <td class="eng" title="{{ v.code }} · {{ v.name }}"><a href="{{ url_for('standort_detail', sid=v.standort_id) }}" onclick="event.stopPropagation()"><b>{{ v.code }}</b></a> <span class="leise">{{ v.name|kurzname(v.code) }}</span></td>
       <td class="eng" title="{{ v.beschreibung }}">{{ v.beschreibung }}</td>
-      <td><span class="badge klein-badge {{ STATUS_CSS.get(v.status) }}">{{ v.status|replace('Problem ', '') }}</span></td>
+      <td class="eng">{{ kbadge(v.status, v.zusatz) }}</td>
       <td class="zahl" {% if v.seit %}title="seit {{ v.seit|datum }}"{% endif %}>{% if v.seit %}{{ v.seit|tage_kurz }} T{% else %}<span class="leise">–</span>{% endif %}</td>
       <td title="{{ v.letzt_datum|datum }}: {{ v.letzt_kommentar }}">
         <div class="stand2">{% if frisch %}<span class="frisch">●</span> {% endif %}<span class="stand-datum {{ 'frisch-datum' if frisch }}">{{ v.letzt_datum|datum }}</span>

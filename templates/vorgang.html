@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% from "_macros.html" import badge, seit with context %}
+{% from "_macros.html" import badge, kbadge, ztag, seit, zusatz_feld with context %}
 {% block titel %}{{ v.code }} – Vorgang{% endblock %}
 {% block inhalt %}
 <div class="pfad"><a href="{{ url_for('standort_detail', sid=v.standort_id) }}">{{ v.code }}</a> · {{ v.name }}{% if v.archiviert %} <span class="badge grau">archiviert</span>{% endif %}</div>
 <div class="titelzeile">
   <h1>{{ v.beschreibung }}</h1>
-  <div>{{ badge(v.status) }}</div>
+  <div>{{ badge(v.status, v.zusatz) }}</div>
 </div>
 <p class="leise">Besteht seit: {{ seit(v.seit) }}{% if v.ticket_id %} · Ticket {{ v.ticket_id }}{% endif %}</p>
 
@@ -17,6 +17,7 @@
         <label>Status
           <select name="status">{% for st in STATUS %}<option {{ 'selected' if st == sf.status }}>{{ st }}</option>{% endfor %}</select>
         </label>
+        {{ zusatz_feld(sf.zusatz) }}
         <label>Datum<input type="date" name="datum" value="{{ sf.datum }}" required></label>
       </div>
       <label>Kommentar *<textarea name="kommentar" rows="3" required placeholder="Was ist passiert? Was ist der aktuelle Stand?">{{ sf.kommentar }}</textarea></label>
@@ -43,8 +44,8 @@
       <li class="{{ STATUS_CSS.get(h.status_neu, '') }}">
         <div class="kopfzeile">
           <b>{{ h.datum|datum }}</b>
-          {% if h.status_alt is none %}{{ badge(h.status_neu) }}
-          {% elif h.status_alt != h.status_neu %}{{ badge(h.status_alt) }} → {{ badge(h.status_neu) }}
+          {% if h.status_alt is none %}{{ badge(h.status_neu, h.zusatz_neu) }}
+          {% elif h.status_alt != h.status_neu or (h.zusatz_alt or '') != (h.zusatz_neu or '') %}{{ badge(h.status_alt, h.zusatz_alt) }} → {{ badge(h.status_neu, h.zusatz_neu) }}
           {% else %}<span class="leise klein">Stand-Update</span>{% endif %}
         </div>
         <div class="kommentar">{{ h.kommentar }}</div>
@@ -57,6 +58,7 @@
                 <label>Status
                   <select name="status">{% for st in STATUS %}<option {{ 'selected' if st == h.status_neu }}>{{ st }}</option>{% endfor %}</select>
                 </label>
+                {{ zusatz_feld(h.zusatz_neu) }}
                 <label>Datum<input type="date" name="datum" value="{{ h.datum }}" required></label>
               </div>
               <label>Kommentar *<textarea name="kommentar" rows="3" required>{{ h.kommentar }}</textarea></label>

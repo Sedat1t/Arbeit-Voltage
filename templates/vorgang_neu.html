@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block titel %}Neuer Vorgang{% endblock %}
+{% from "_macros.html" import zusatz_feld with context %}
 {% block inhalt %}
 <h1>Neuer Vorgang</h1>
 <form method="post" class="karte formular">
@@ -14,6 +15,7 @@
     <label>Status
       <select name="status">{% for st in STATUS %}<option {{ 'selected' if st == d.status }}>{{ st }}</option>{% endfor %}</select>
     </label>
+    {{ zusatz_feld(d.zusatz) }}
     <label>Besteht seit *<input type="date" name="seit" value="{{ d.seit }}" required></label>
   </div>
   <div class="zweispaltig">

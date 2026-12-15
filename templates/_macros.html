@@ -1,5 +1,20 @@
-{% macro badge(status) -%}
-<span class="badge {{ STATUS_CSS.get(status, '') }}">{{ status }}</span>
+{% macro ztag(zusatz) -%}
+{% if zusatz %}<span class="ztag {{ 'z-verz' if zusatz == 'Verzögerung' else 'z-ohne' }}" title="{{ ZUSATZ_INFO.get(zusatz, '') }}">{{ zusatz }}</span>{% endif %}
+{%- endmacro %}
+{% macro badge(status, zusatz='') -%}
+<span class="badge {{ STATUS_CSS.get(status, '') }}">{{ status }}</span>{% if zusatz %} {{ ztag(zusatz) }}{% endif %}
+{%- endmacro %}
+{% macro kbadge(status, zusatz='') -%}
+<span class="badge klein-badge {{ STATUS_CSS.get(status, '') }}">{{ status|replace('Problem ', '') }}</span>{% if zusatz %} {{ ztag(zusatz) }}{% endif %}
+{%- endmacro %}
+{% macro zusatz_feld(gewaehlt) -%}
+<label class="zusatz-feld">Zusatz bei „wird behoben“
+  <select name="zusatz">
+    <option value="">– kein Zusatz –</option>
+    {% for z in ZUSATZ %}<option value="{{ z }}" {{ 'selected' if z == gewaehlt }} title="{{ ZUSATZ_INFO[z] }}">{{ z }}</option>{% endfor %}
+  </select>
+  <span class="zusatz-hilfe">{% for z in ZUSATZ %}<b>{{ z }}</b>: {{ ZUSATZ_INFO[z] }}{{ '' if loop.last else ' · ' }}{% endfor %}</span>
+</label>
 {%- endmacro %}
 {% macro seit(iso) -%}
 {% if iso %}{{ iso|datum }} <span class="leise">({{ iso|tage }})</span>{% else %}<span class="leise">unbekannt</span>{% endif %}

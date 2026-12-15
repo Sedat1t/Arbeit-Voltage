@@ -30,6 +30,7 @@ Der Import ist jederzeit möglich und **ergänzt nur Neues**: neue Standorte und
 
 ## Bedienung kurz
 - **Übersicht**: alle offenen Vorgänge; Filter nach Status und Suchfeld. Klick auf eine Zeile öffnet den Vorgang.
+- **Zusatz bei „Problem wird behoben“**: *Verzögerung* (Ticket ist angelegt, kann aber nicht unmittelbar bearbeitet werden) oder *Ohne Erfolg* (es gab bereits ein Ticket, das ohne Erfolg blieb). Das Feld erscheint nur bei diesem Status, wird im Verlauf festgehalten und lässt sich in der Übersicht filtern (↳ Verzögerung / ↳ Ohne Erfolg).
 - **Vorgang**: Status ändern mit Datum und Pflicht-Kommentar. Wer den Status unverändert lässt, erfasst nur einen neuen Stand. Rechts steht der Verlauf. Jeder Eintrag lässt sich über „Bearbeiten“ korrigieren (Status, Datum, Kommentar) oder löschen; der aktuelle Status des Vorgangs wird danach automatisch aus dem Verlauf neu bestimmt. Der letzte verbleibende Eintrag kann nicht gelöscht werden.
 - **+ Neuer Vorgang**: Standort-ID tippen (mit Vorschlagsliste). „Speichern & nächsten erfassen“ für mehrere hintereinander.
 - **Standorte**: anlegen, bearbeiten, archivieren. Archivierte Standorte verschwinden aus der Übersicht, bleiben aber unter Standorte → „Archiviert“ erhalten und lassen sich wieder aktivieren.
