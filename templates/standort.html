@@ -21,7 +21,7 @@
       <td>{{ badge(v.status, v.zusatz) }}</td>
       <td class="nowrap">{{ seit(v.seit) }}</td>
       <td><span class="leise klein">{{ v.letzt_datum|datum }}</span><div class="stand">{{ v.letzt_kommentar }}</div></td>
-      <td class="klein">{{ v.ticket_id }}{% if v.ticket %}<div class="leise">{{ v.ticket }}</div>{% endif %}</td>
+      <td class="klein">{% if v.ticket_id %}{{ kopieren(v.ticket_id, 'Ticket-ID kopieren') }}{{ v.ticket_id }}{% endif %}{% if v.ticket %}<div class="leise">{{ v.ticket }}</div>{% endif %}</td>
     </tr>
   {% endfor %}
   </tbody>

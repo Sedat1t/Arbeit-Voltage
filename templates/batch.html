@@ -51,7 +51,7 @@
       <td class="eng">{{ kbadge(v.status, v.zusatz) }}</td>
       <td class="zahl" {% if v.seit %}title="seit {{ v.seit|datum }}"{% endif %}>{% if v.seit %}{{ v.seit|tage_kurz }} T{% else %}<span class="leise">–</span>{% endif %}</td>
       <td title="{{ v.letzt_datum|datum }}: {{ v.letzt_kommentar }}"><div class="stand2"><span class="stand-datum">{{ v.letzt_datum|datum }}</span> {{ (v.letzt_kommentar|ohne_import) or 'aus Excel importiert' }}</div></td>
-      <td class="ticket eng" title="{{ v.ticket_id }}">{{ v.ticket_id }}</td>
+      <td class="ticket eng" title="{{ v.ticket_id }}">{% if v.ticket_id %}{{ kopieren(v.ticket_id, 'Ticket-ID kopieren') }}{{ v.ticket_id }}{% endif %}</td>
     </tr>
     {% endfor %}
   {% endfor %}

@@ -19,8 +19,9 @@
 </form>
 
 <p class="leise klein zusatz">{{ vorgaenge|length }} Vorgänge{% if fkey == 'offen' %} an {{ standorte_offen }} Standorten{% endif %}
-{% if vorgaenge %}{% set ids = [] %}{% for v in vorgaenge %}{% if v.code not in ids %}{% set _ = ids.append(v.code) %}{% endif %}{% endfor %}
- · <button type="button" class="link-knopf kopier-alle" data-kopie="{{ ids|join('\n') }}" onclick="kopieren(event, this)" title="Eine ID pro Zeile">Alle {{ ids|length }} Standort-IDs kopieren</button>{% endif %}</p>
+{% if vorgaenge %}{% set ids = [] %}{% set tickets = [] %}{% for v in vorgaenge %}{% if v.code not in ids %}{% set _ = ids.append(v.code) %}{% endif %}{% if v.ticket_id and v.ticket_id not in tickets %}{% set _ = tickets.append(v.ticket_id) %}{% endif %}{% endfor %}
+ · <button type="button" class="link-knopf kopier-alle" data-kopie="{{ ids|join('\n') }}" onclick="kopieren(event, this)" title="Eine ID pro Zeile">Alle {{ ids|length }} Standort-IDs kopieren</button>{% if tickets %}
+ · <button type="button" class="link-knopf kopier-alle" data-kopie="{{ tickets|join('\n') }}" data-art="Ticket-IDs" onclick="kopieren(event, this)" title="Eine Ticket-ID pro Zeile">Alle {{ tickets|length }} Ticket-IDs kopieren</button>{% endif %}{% endif %}</p>
 
 {% if vorgaenge %}
 <table class="liste kompakt klickbar">
@@ -42,7 +43,7 @@
         <div class="stand2">{% if frisch %}<span class="frisch">●</span> {% endif %}<span class="stand-datum {{ 'frisch-datum' if frisch }}">{{ v.letzt_datum|datum }}</span>
         {% if kommentar %}{{ kommentar }}{% else %}<span class="leise">aus Excel importiert</span>{% endif %}</div>
       </td>
-      <td class="ticket eng" title="{{ v.ticket_id }}">{{ v.ticket_id }}</td>
+      <td class="ticket eng" title="{{ v.ticket_id }}">{% if v.ticket_id %}{{ kopieren(v.ticket_id, 'Ticket-ID kopieren') }}{{ v.ticket_id }}{% endif %}</td>
     </tr>
   {% endfor %}
   </tbody>

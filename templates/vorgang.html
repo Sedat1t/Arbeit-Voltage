@@ -7,7 +7,7 @@
   <h1>{{ v.beschreibung }}</h1>
   <div>{{ badge(v.status, v.zusatz) }}</div>
 </div>
-<p class="leise">Besteht seit: {{ seit(v.seit) }}{% if v.ticket_id %} · Ticket {{ v.ticket_id }}{% endif %}</p>
+<p class="leise">Besteht seit: {{ seit(v.seit) }}{% if v.ticket_id %} · Ticket {{ v.ticket_id }} {{ kopieren(v.ticket_id, 'Ticket-ID kopieren') }}{% endif %}</p>
 
 <div class="spalten">
   <section>

@@ -35,7 +35,7 @@ function kopieren(ev, knopf) {
     knopf.classList.add('kopiert');
     var alt = knopf.getAttribute('title');
     knopf.setAttribute('title', 'Kopiert: ' + text.split('\n').length + (text.indexOf('\n') > -1 ? ' IDs' : ' – ' + text));
-    zeigeHinweis(text.indexOf('\n') > -1 ? text.split('\n').length + ' Standort-IDs kopiert' : text + ' kopiert');
+    zeigeHinweis(text.indexOf('\n') > -1 ? text.split('\n').length + ' ' + (knopf.getAttribute('data-art') || 'Standort-IDs') + ' kopiert' : text + ' kopiert');
     setTimeout(function () { knopf.classList.remove('kopiert'); knopf.setAttribute('title', alt); }, 1500);
   }
   if (navigator.clipboard && window.isSecureContext) {
