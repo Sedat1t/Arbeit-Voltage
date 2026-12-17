@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block titel %}SQL{% endblock %}
+{% block inhalt %}
+<h1>SQL-Abfrage</h1>
+<form method="post" class="karte formular">
+  <label>Abfrage (nur lesen)<textarea name="sql" rows="5" class="sql-feld" autofocus
+    placeholder="SELECT s.code, v.beschreibung, v.status FROM vorgang v JOIN standort s ON s.id = v.standort_id"
+    onkeydown="if (event.key === 'Enter' && event.ctrlKey) this.form.submit()">{{ sql }}</textarea></label>
+  <div class="aktionen"><button class="knopf primaer">Ausführen</button> <span class="leise klein">Strg+Enter</span></div>
+</form>
+
+<details class="sql-tabellen">
+  <summary>Tabellen und Spalten</summary>
+  {% for t, spalten in tabellen.items() %}<div><b>{{ t }}</b>: {{ spalten|join(', ') }}</div>{% endfor %}
+</details>
+
+{% if fehler %}<div class="meldung fehler">{{ fehler }}</div>{% endif %}
+{% if ergebnis %}
+<p class="leise klein">{{ ergebnis.zeilen|length }} Zeilen{% if ergebnis.mehr %} (nur die ersten {{ max }} angezeigt){% endif %}</p>
+{% if ergebnis.spalten %}
+<div class="sql-ergebnis">
+<table class="liste">
+  <thead><tr>{% for s in ergebnis.spalten %}<th>{{ s }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for z in ergebnis.zeilen %}<tr>{% for w in z %}<td>{{ '' if w is none else w }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+</table>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

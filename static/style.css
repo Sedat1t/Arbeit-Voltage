@@ -203,3 +203,6 @@ h1 .kopier{vertical-align:2px}
 .pfad span.pfad-code{color:var(--text)}
 .pfad{display:flex;align-items:center;gap:4px}.pfad .kopier{vertical-align:0}
 .pfad .pfad-name{position:relative;top:-2px}
+.sql-feld{font-family:Consolas,"Cascadia Mono",monospace;font-size:13px}
+.sql-tabellen{margin:12px 0;font-size:13px}.sql-tabellen summary{cursor:pointer;color:var(--akzent)}.sql-tabellen div{margin:3px 0 0 12px}
+.sql-ergebnis{overflow-x:auto}.sql-ergebnis td{white-space:pre-wrap}

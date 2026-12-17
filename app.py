@@ -25,7 +25,7 @@ import importer
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE, "daten.db")
 HOST, PORT = "127.0.0.1", 5055
-APP_VERSION = "1.19"  # bei jeder Änderung erhöhen: alte laufende Fenster werden dann ersetzt
+APP_VERSION = "1.20"  # bei jeder Änderung erhöhen: alte laufende Fenster werden dann ersetzt
 
 STATUS = ["Problem besteht", "Problem wird behoben", "Problem wurde behoben"]
 OFFEN = STATUS[:2]
@@ -801,6 +801,33 @@ def export_seite(fmt):
                          download_name=f"Voltage_Export_{stempel}.csv",
                          mimetype="text/csv")
     abort(404)
+
+
+@app.route("/sql", methods=["GET", "POST"])
+def sql_seite():
+    """Freie SQL-Abfragen, nur lesend: Daten können hier nicht verändert werden."""
+    sql = request.form.get("sql", "").strip()
+    ergebnis, fehler = None, None
+    if sql:
+        conn = sqlite3.connect(DB_PATH)
+        try:
+            conn.execute("PRAGMA query_only = ON")
+            cur = conn.execute(sql)
+            zeilen = cur.fetchmany(SQL_MAX + 1)
+            ergebnis = {"spalten": [d[0] for d in cur.description or []],
+                        "zeilen": zeilen[:SQL_MAX], "mehr": len(zeilen) > SQL_MAX}
+        except sqlite3.Error as e:
+            fehler = str(e)
+        finally:
+            conn.close()
+    tabellen = {t: [c[1] for c in db().execute(f"PRAGMA table_info({t})")]
+                for (t,) in db().execute(
+                    "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")}
+    return render_template("sql.html", sql=sql, ergebnis=ergebnis, fehler=fehler,
+                           tabellen=tabellen, max=SQL_MAX)
+
+
+SQL_MAX = 1000  # mehr Zeilen machen die Seite nur langsam
 
 
 @app.route("/export")

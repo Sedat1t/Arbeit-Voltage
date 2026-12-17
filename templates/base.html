@@ -16,6 +16,7 @@
     <a href="{{ url_for('batch_seite') }}" class="{{ 'aktiv' if ep == 'batch_seite' }}">Batch</a>
     <a href="{{ url_for('export_info') }}" class="{{ 'aktiv' if ep == 'export_info' }}">Export</a>
     <a href="{{ url_for('import_seite') }}" class="{{ 'aktiv' if ep == 'import_seite' }}">Import</a>
+    <a href="{{ url_for('sql_seite') }}" class="{{ 'aktiv' if ep == 'sql_seite' }}">SQL</a>
   </nav>
   {% if not db_leer %}<a class="knopf primaer" href="{{ url_for('vorgang_neu') }}">+ Neuer Vorgang</a>{% endif %}
 </header>
