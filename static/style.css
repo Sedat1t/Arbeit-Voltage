@@ -193,3 +193,8 @@ h1 .kopier{vertical-align:2px}
   .filterleiste.klebend .chips{flex-wrap:wrap}
 }
 .pfad .pfad-code{font-size:22px;font-weight:700;margin-right:4px}
+.kontextmenue{display:none;position:fixed;z-index:30;min-width:240px;background:#fff;border:1px solid var(--linie);border-radius:8px;box-shadow:0 8px 24px rgba(15,23,42,.18);padding:4px 0;font-size:14px}
+.kontextmenue a,.kontextmenue button{display:block;width:100%;text-align:left;padding:6px 14px;background:none;border:0;font:inherit;color:var(--text);cursor:pointer}
+.kontextmenue a:hover,.kontextmenue button:hover{background:#f1f5f9;text-decoration:none}
+.kontextmenue [hidden]{display:none}
+.kontextmenue hr{border:0;border-top:1px solid var(--linie);margin:4px 0}

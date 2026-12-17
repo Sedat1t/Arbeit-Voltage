@@ -34,7 +34,9 @@
     {% set kommentar = v.letzt_kommentar|ohne_import %}
     {% set alter = v.letzt_datum|tage_kurz %}
     {% set frisch = alter is not none and alter <= 7 and kommentar and not (v.letzt_kommentar or '').endswith(IMPORT_HINWEIS) %}
-    <tr class="zeile-{{ STATUS_CSS.get(v.status) }}" onclick="location.href='{{ url_for('vorgang_detail', vid=v.id) }}'">
+    <tr class="zeile-{{ STATUS_CSS.get(v.status) }}" onclick="location.href='{{ url_for('vorgang_detail', vid=v.id) }}'"
+        oncontextmenu="menueOeffnen(event, this)" data-vid="{{ v.id }}" data-sid="{{ v.standort_id }}"
+        data-code="{{ v.code }}" data-ticket="{{ v.ticket_id }}" data-status="{{ v.status }}">
       <td class="eng" title="{{ v.code }} · {{ v.name }}">{{ kopieren(v.code) }}<a href="{{ url_for('standort_detail', sid=v.standort_id) }}" onclick="event.stopPropagation()"><b>{{ v.code }}</b></a> <span class="leise">{{ v.name|kurzname(v.code) }}</span></td>
       <td class="eng" title="{{ v.beschreibung }}">{{ v.beschreibung }}</td>
       <td class="eng">{{ kbadge(v.status, v.zusatz) }}</td>
@@ -51,4 +53,54 @@
 {% else %}
 <div class="leer">Keine Vorgänge für diesen Filter.</div>
 {% endif %}
+
+<div id="kontextmenue" class="kontextmenue" role="menu">
+  <a role="menuitem" data-ziel="vorgang">Vorgang öffnen</a>
+  <a role="menuitem" data-ziel="standort">Standort öffnen</a>
+  <a role="menuitem" data-ziel="neu">Neuer Vorgang für diesen Standort</a>
+  <hr>
+  <button type="button" role="menuitem" data-kopie="" data-feld="code" onclick="kopieren(event, this); menueZu()">Standort-ID kopieren</button>
+  <button type="button" role="menuitem" data-kopie="" data-feld="ticket" onclick="kopieren(event, this); menueZu()">Ticket-ID kopieren</button>
+  <hr>
+  {% for s in STATUS %}<button type="button" role="menuitem" data-neuer-status="{{ s }}" onclick="statusSchnell(this)">→ {{ s }}</button>{% endfor %}
+</div>
+<script>
+// Rechtsklick auf eine Zeile: Schnellmenü mit den häufigsten Aktionen
+var menue = document.getElementById('kontextmenue'), menueZeile = null;
+function menueOeffnen(ev, zeile) {
+  ev.preventDefault();
+  menueZeile = zeile;
+  var d = zeile.dataset;
+  menue.querySelector('[data-ziel=vorgang]').href = '/vorgang/' + d.vid;
+  menue.querySelector('[data-ziel=standort]').href = '/standort/' + d.sid;
+  menue.querySelector('[data-ziel=neu]').href = '/vorgang/neu?standort=' + d.sid;
+  menue.querySelector('[data-feld=code]').setAttribute('data-kopie', d.code);
+  var t = menue.querySelector('[data-feld=ticket]');
+  t.setAttribute('data-kopie', d.ticket); t.hidden = !d.ticket;
+  menue.querySelectorAll('[data-neuer-status]').forEach(function (b) {
+    b.hidden = b.dataset.neuerStatus === d.status;
+  });
+  menue.style.display = 'block';
+  // am Bildschirmrand nach innen klappen
+  menue.style.left = Math.min(ev.clientX, innerWidth - menue.offsetWidth - 8) + 'px';
+  menue.style.top = Math.min(ev.clientY, innerHeight - menue.offsetHeight - 8) + 'px';
+}
+function menueZu() { menue.style.display = 'none'; }
+document.addEventListener('click', function (ev) { if (!menue.contains(ev.target)) menueZu(); });
+document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') menueZu(); });
+addEventListener('scroll', menueZu);
+function statusSchnell(knopf) {
+  var d = menueZeile.dataset, status = knopf.dataset.neuerStatus;
+  menueZu();
+  var kommentar = prompt(d.code + ' → ' + status + '\nKommentar (Pflicht):');
+  if (kommentar === null) return;
+  if (!kommentar.trim()) { alert('Ohne Kommentar wird nichts gespeichert.'); return; }
+  var f = new FormData();
+  f.append('status', status); f.append('datum', '{{ heute }}'); f.append('kommentar', kommentar);
+  // redirect: manual, sonst verbraucht die Vorgangsseite die Erfolgsmeldung
+  fetch('/vorgang/' + d.vid + '/status', {method: 'POST', body: f, redirect: 'manual'}).then(function (r) {
+    if (r.type === 'opaqueredirect') location.reload(); else alert('Speichern hat nicht geklappt.');
+  });
+}
+</script>
 {% endblock %}
