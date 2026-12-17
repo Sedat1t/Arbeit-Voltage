@@ -201,3 +201,4 @@ h1 .kopier{vertical-align:2px}
 .kompakt tbody tr.menue-aktiv td{background:#dbeafe;box-shadow:inset 0 2px 0 #2563eb,inset 0 -2px 0 #2563eb}
 .karte.andere{margin-bottom:12px}.karte.andere div{margin:3px 0}
 .pfad span.pfad-code{color:var(--text)}
+.pfad{display:flex;align-items:center;gap:4px}.pfad .kopier{vertical-align:0}
