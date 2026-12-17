@@ -25,7 +25,7 @@ import importer
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE, "daten.db")
 HOST, PORT = "127.0.0.1", 5055
-APP_VERSION = "1.16"  # bei jeder Änderung erhöhen: alte laufende Fenster werden dann ersetzt
+APP_VERSION = "1.17"  # bei jeder Änderung erhöhen: alte laufende Fenster werden dann ersetzt
 
 STATUS = ["Problem besteht", "Problem wird behoben", "Problem wurde behoben"]
 OFFEN = STATUS[:2]
@@ -360,6 +360,8 @@ def standort_detail(sid):
     vorgaenge = db().execute(
         VORGANG_LISTE_SQL + f" WHERE v.standort_id=? ORDER BY {STATUS_ORDER}, v.id DESC",
         (sid,)).fetchall()
+    if len(vorgaenge) == 1:  # Normalfall: die Vorgangsseite zeigt auch die Standortdaten
+        return redirect(url_for("vorgang_detail", vid=vorgaenge[0]["id"]))
     return render_template("standort.html", s=s, vorgaenge=vorgaenge)
 
 
@@ -462,7 +464,11 @@ def vorgang_seite(vid, status_form=None):
         (vid,)).fetchall()
     sf = status_form or {"status": v["status"], "zusatz": v["zusatz"],
                          "datum": heute(), "kommentar": ""}
-    return render_template("vorgang.html", v=v, historie=historie, sf=sf)
+    andere = db().execute(
+        "SELECT id, beschreibung, status, zusatz FROM vorgang WHERE standort_id=? AND id<>? "
+        "ORDER BY id DESC", (v["standort_id"], vid)).fetchall()
+    return render_template("vorgang.html", v=v, historie=historie, sf=sf, andere=andere,
+                           s=standort_oder_404(v["standort_id"]))
 
 
 @app.route("/vorgang/<int:vid>")
