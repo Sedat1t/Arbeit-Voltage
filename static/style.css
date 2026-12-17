@@ -202,3 +202,4 @@ h1 .kopier{vertical-align:2px}
 .karte.andere{margin-bottom:12px}.karte.andere div{margin:3px 0}
 .pfad span.pfad-code{color:var(--text)}
 .pfad{display:flex;align-items:center;gap:4px}.pfad .kopier{vertical-align:0}
+.pfad .pfad-name{position:relative;top:-2px}

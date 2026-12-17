@@ -2,7 +2,7 @@
 {% from "_macros.html" import badge, kbadge, ztag, seit, zusatz_feld, kopieren with context %}
 {% block titel %}{{ v.code }} – Vorgang{% endblock %}
 {% block inhalt %}
-<div class="pfad">{{ kopieren(v.code) }}{% if andere %}<a class="pfad-code" href="{{ url_for('standort_detail', sid=v.standort_id) }}">{{ v.code }}</a>{% else %}<span class="pfad-code">{{ v.code }}</span>{% endif %} {{ v.name|kurzname(v.code) }}{% if v.archiviert %} <span class="badge grau">archiviert</span>{% endif %}</div>
+<div class="pfad">{{ kopieren(v.code) }}{% if andere %}<a class="pfad-code" href="{{ url_for('standort_detail', sid=v.standort_id) }}">{{ v.code }}</a>{% else %}<span class="pfad-code">{{ v.code }}</span>{% endif %} <span class="pfad-name">{{ v.name|kurzname(v.code) }}</span>{% if v.archiviert %} <span class="badge grau">archiviert</span>{% endif %}</div>
 <div class="titelzeile">
   <h1>{{ v.beschreibung }}</h1>
   <div>{{ badge(v.status, v.zusatz) }}</div>
