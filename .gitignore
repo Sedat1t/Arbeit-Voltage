@@ -3,3 +3,4 @@ daten.db-journal
 .venv/
 __pycache__/
 *.pyc
+backups/

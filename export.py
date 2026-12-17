@@ -57,6 +57,8 @@ def _blatt(wb, titel, kopf, zeilen, breiten=None):
     for zeile in ws.iter_rows(min_row=2):
         for zelle in zeile:
             zelle.alignment = Alignment(vertical="top", wrap_text=True)
+            if isinstance(zelle.value, str) and zelle.value.startswith("="):
+                zelle.data_type = "s"  # sonst speichert openpyxl den Text als Formel
 
 
 def excel(conn):

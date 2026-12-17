@@ -31,7 +31,7 @@ Bestehende Standorte, Vorgänge und Verläufe bleiben beim Import immer unverän
 „Besteht seit“ ist bei importierten Vorgängen leer („unbekannt“), weil die Excel kein Datum hatte. Es lässt sich je Vorgang nachtragen.
 
 ## Daten & Backup
-- Alle Daten liegen in **`daten.db`** in diesem Ordner. Eine Kopie dieser Datei ist das vollständige Backup.
+- Alle Daten liegen in **`daten.db`** in diesem Ordner. Eine Kopie dieser Datei ist das vollständige Backup. Zusätzlich legt das Tool bei jedem Start (einmal pro Tag) automatisch eine Kopie in `backups/` an; die letzten 10 bleiben erhalten. Zum Zurückspielen: Tool schließen, gewünschte Kopie als `daten.db` in den Projektordner kopieren.
 - Menü **Export**: Excel (Übersicht, Standorte, Vorgänge, kompletter Verlauf) oder CSV (eine Zeile je Vorgang).
 
 ## Bedienung kurz

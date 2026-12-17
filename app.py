@@ -5,6 +5,7 @@ Alle Daten liegen in daten.db im selben Ordner.
 """
 import json
 import os
+import shutil
 import socket
 import sqlite3
 import sys
@@ -24,7 +25,7 @@ import importer
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE, "daten.db")
 HOST, PORT = "127.0.0.1", 5055
-APP_VERSION = "1.12"  # bei jeder Änderung erhöhen: alte laufende Fenster werden dann ersetzt
+APP_VERSION = "1.13"  # bei jeder Änderung erhöhen: alte laufende Fenster werden dann ersetzt
 
 STATUS = ["Problem besteht", "Problem wird behoben", "Problem wurde behoben"]
 OFFEN = STATUS[:2]
@@ -422,6 +423,9 @@ def vorgang_neu():
         if not s:
             flash(f"Standort „{code or '?'}“ nicht gefunden. Bitte zuerst den "
                   "Standort anlegen oder aus der Liste wählen.", "fehler")
+        elif s["archiviert"]:
+            flash(f"Standort {s['code']} ist archiviert. Bitte zuerst wieder "
+                  "aktivieren.", "fehler")
         elif not d["beschreibung"]:
             flash("Bitte das Problem beschreiben.", "fehler")
         elif d["status"] not in STATUS:
@@ -489,12 +493,15 @@ def vorgang_status(vid):
         "zusatz_neu,kommentar,erfasst_am) VALUES (?,?,?,?,?,?,?,?)",
         (vid, datum, v["status"], sf["status"], v["zusatz"], zusatz,
          sf["kommentar"], jetzt()))
-    db().execute("UPDATE vorgang SET status=?, zusatz=? WHERE id=?",
-                 (sf["status"], zusatz, vid))
+    verlauf_neu_verketten(vid)  # Status folgt dem neuesten Eintrag, auch bei Nachträgen
     db().commit()
-    alt, neu = status_text(v["status"], v["zusatz"]), status_text(sf["status"], zusatz)
+    v2 = vorgang_oder_404(vid)
+    alt, neu = status_text(v["status"], v["zusatz"]), status_text(v2["status"], v2["zusatz"])
     if alt != neu:
         flash(f"Status geändert: {alt} → {neu}.", "ok")
+    elif neu != status_text(sf["status"], zusatz):
+        flash(f"Eintrag nachgetragen. Es gibt einen neueren Eintrag, der Status bleibt "
+              f"„{neu}“.", "ok")
     else:
         flash("Neuer Stand gespeichert.", "ok")
     return redirect(url_for("vorgang_detail", vid=vid))
@@ -841,6 +848,19 @@ def alte_instanz_beenden():
     return False
 
 
+def sicherung_anlegen(anzahl=10):
+    """Beim Start: eine Kopie von daten.db je Tag in backups/, die letzten 10 bleiben."""
+    if not os.path.exists(DB_PATH):
+        return
+    ordner = os.path.join(BASE, "backups")
+    os.makedirs(ordner, exist_ok=True)
+    ziel = os.path.join(ordner, f"daten_{heute()}.db")
+    if not os.path.exists(ziel):  # erste Kopie des Tages behalten, falls später etwas schiefgeht
+        shutil.copy2(DB_PATH, ziel)
+    for alt in sorted(f for f in os.listdir(ordner) if f.startswith("daten_"))[:-anzahl]:
+        os.remove(os.path.join(ordner, alt))
+
+
 def main():
     url = f"http://{HOST}:{PORT}/"
     if laeuft_schon():
@@ -855,6 +875,7 @@ def main():
             print("Bitte das ALTE schwarze Fenster des Voltage-Tools schließen")
             print("und danach start.bat erneut doppelklicken.")
             sys.exit(1)
+    sicherung_anlegen()
     init_db()
     print(f"Voltage-Tool {APP_VERSION} läuft auf {url}")
     print("Zum Beenden dieses Fenster schließen (oder Strg+C).")
