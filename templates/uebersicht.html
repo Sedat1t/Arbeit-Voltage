@@ -69,7 +69,9 @@
 var menue = document.getElementById('kontextmenue'), menueZeile = null;
 function menueOeffnen(ev, zeile) {
   ev.preventDefault();
+  menueZu();
   menueZeile = zeile;
+  zeile.classList.add('menue-aktiv');
   var d = zeile.dataset;
   menue.querySelector('[data-ziel=vorgang]').href = '/vorgang/' + d.vid;
   menue.querySelector('[data-ziel=standort]').href = '/standort/' + d.sid;
@@ -85,21 +87,24 @@ function menueOeffnen(ev, zeile) {
   menue.style.left = Math.min(ev.clientX, innerWidth - menue.offsetWidth - 8) + 'px';
   menue.style.top = Math.min(ev.clientY, innerHeight - menue.offsetHeight - 8) + 'px';
 }
-function menueZu() { menue.style.display = 'none'; }
+function menueZu() {
+  menue.style.display = 'none';
+  if (menueZeile) menueZeile.classList.remove('menue-aktiv');
+}
 document.addEventListener('click', function (ev) { if (!menue.contains(ev.target)) menueZu(); });
 document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') menueZu(); });
 addEventListener('scroll', menueZu);
 function statusSchnell(knopf) {
   var d = menueZeile.dataset, status = knopf.dataset.neuerStatus;
-  menueZu();
+  menue.style.display = 'none';  // Zeile bleibt markiert, solange die Abfrage offen ist
   var kommentar = prompt(d.code + ' → ' + status + '\nKommentar (Pflicht):');
-  if (kommentar === null) return;
-  if (!kommentar.trim()) { alert('Ohne Kommentar wird nichts gespeichert.'); return; }
+  if (kommentar === null) { menueZu(); return; }
+  if (!kommentar.trim()) { alert('Ohne Kommentar wird nichts gespeichert.'); menueZu(); return; }
   var f = new FormData();
   f.append('status', status); f.append('datum', '{{ heute }}'); f.append('kommentar', kommentar);
   // redirect: manual, sonst verbraucht die Vorgangsseite die Erfolgsmeldung
   fetch('/vorgang/' + d.vid + '/status', {method: 'POST', body: f, redirect: 'manual'}).then(function (r) {
-    if (r.type === 'opaqueredirect') location.reload(); else alert('Speichern hat nicht geklappt.');
+    if (r.type === 'opaqueredirect') location.reload(); else { alert('Speichern hat nicht geklappt.'); menueZu(); }
   });
 }
 </script>
