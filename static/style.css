@@ -207,3 +207,9 @@ h1 .kopier{vertical-align:2px}
 .sql-tabellen{margin:12px 0;font-size:13px}.sql-tabellen summary{cursor:pointer;color:var(--akzent)}.sql-tabellen div{margin:3px 0 0 12px}
 .sql-ergebnis{overflow-x:auto}.sql-ergebnis td{white-space:pre-wrap}
 .meldung[hidden]{display:none}
+@keyframes k-rein{from{opacity:.2;transform:translateX(40px)}to{opacity:1;transform:none}}
+@keyframes k-rein-zurueck{from{opacity:.2;transform:translateX(-40px)}to{opacity:1;transform:none}}
+#k-karte.k-rein{animation:k-rein .25s ease-out}#k-karte.k-rein-zurueck{animation:k-rein-zurueck .25s ease-out}
+@media (prefers-reduced-motion:reduce){#k-karte.k-rein,#k-karte.k-rein-zurueck{animation:none}}
+#kopier-hinweis{z-index:60}
+#pruef-modal .modal{overflow:hidden}

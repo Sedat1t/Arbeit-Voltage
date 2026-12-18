@@ -47,3 +47,4 @@ Bestehende Standorte, Vorgänge und Verläufe bleiben beim Import immer unverän
 - **Rechtsklick-Menü in der Übersicht**: Rechtsklick auf eine Zeile öffnet ein Schnellmenü (Vorgang/Standort öffnen, neuer Vorgang, IDs kopieren, Status ändern mit Kommentar-Abfrage).
 - **Standort- und Vorgangsseite zusammengelegt**: Hat ein Standort genau einen Vorgang, öffnet sich direkt die Vorgangsseite; dort stehen unten auch die Standortdaten (bearbeiten, archivieren, weiterer Vorgang). Die Standortseite mit Liste erscheint nur noch bei mehreren Vorgängen.
 - **SQL**: Reiter für eigene SQL-Abfragen auf `daten.db`. Nur lesend (SELECT), Änderungen an den Daten sind dort nicht möglich. Höchstens 1000 Zeilen werden angezeigt.
+- **Einzelprüfung**: Beim Wechsel auf eine Karte wird die Standort-ID automatisch in die Zwischenablage kopiert; eine kurze Animation zeigt den Kartenwechsel an.

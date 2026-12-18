@@ -164,8 +164,16 @@ function dateiPruefen(form) {
   }
 
   function zeige(i) {
-    idx = i; var k = karten[i];
+    var rueck = i < idx; idx = i; var k = karten[i];
     $('k-karte').hidden = false; $('k-ende').hidden = true;
+    // kurze Einblende-Animation, damit der Kartenwechsel auffällt
+    var m = $('k-karte');
+    m.classList.remove('k-rein', 'k-rein-zurueck'); void m.offsetWidth;
+    m.classList.add(rueck ? 'k-rein-zurueck' : 'k-rein');
+    // Standort-ID gleich in die Zwischenablage
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(k.code).catch(function () {});
+    else ersatz(k.code);
+    zeigeHinweis(k.code + ' kopiert');
     $('k-zaehler').textContent = 'Karte ' + (i + 1) + ' von ' + karten.length + (k.standort_neu ? ' · neuer Standort' : ' · bekannter Standort');
     $('k-titel').textContent = k.code + (k.name ? ' – ' + k.name : '');
     $('k-balken').style.width = (100 * entscheid.filter(Boolean).length / karten.length) + '%';
