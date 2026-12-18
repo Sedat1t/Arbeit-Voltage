@@ -16,6 +16,7 @@
   </div>
   <input type="search" name="q" value="{{ q }}" placeholder="Suchen …" title="Standort, Name, Problem oder Ticket-ID">
   <input type="hidden" name="status" value="{{ fkey }}">
+  {% if sortierung %}<input type="hidden" name="sort" value="{{ sortierung }}">{% endif %}
 </form>
 
 <p class="leise klein zusatz">{{ vorgaenge|length }} Vorgänge{% if fkey == 'offen' %} an {{ standorte_offen }} Standorten{% endif %}
@@ -25,9 +26,11 @@
 
 {% if vorgaenge %}
 <table class="liste kompakt klickbar">
-  <colgroup><col class="c-standort"><col class="c-problem"><col class="c-status"><col class="c-seit"><col class="c-stand"><col class="c-ticket"></colgroup>
+  <colgroup><col class="c-standort"><col class="c-problem"><col class="c-status"><col class="c-seit"><col class="c-ruhe"><col class="c-stand"><col class="c-ticket"></colgroup>
   <thead><tr>
-    <th>Standort</th><th>Problem</th><th>Status</th><th title="Besteht seit (Tage)">Seit</th><th>Aktueller Stand</th><th>Ticket</th>
+    <th>Standort</th><th>Problem</th><th>Status</th><th title="Besteht seit (Tage)">Seit</th>
+    <th title="Tage seit dem letzten Eintrag im Verlauf – Klick sortiert"><a class="sortlink {{ 'an' if sortierung == 'stand' }}" href="?status={{ fkey }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if sortierung != 'stand' %}&sort=stand{% endif %}">Stand vor {{ '▲' if sortierung == 'stand' else '↕' }}</a></th>
+    <th>Aktueller Stand</th><th>Ticket</th>
   </tr></thead>
   <tbody>
   {% for v in vorgaenge %}
@@ -37,10 +40,11 @@
     <tr class="zeile-{{ STATUS_CSS.get(v.status) }}" onclick="location.href='{{ url_for('vorgang_detail', vid=v.id) }}'"
         oncontextmenu="menueOeffnen(event, this)" data-vid="{{ v.id }}" data-sid="{{ v.standort_id }}"
         data-code="{{ v.code }}" data-ticket="{{ v.ticket_id }}" data-status="{{ v.status }}">
-      <td class="eng" title="{{ v.code }} · {{ v.name }}">{{ kopieren(v.code) }}<a href="{{ url_for('standort_detail', sid=v.standort_id) }}" onclick="event.stopPropagation()"><b>{{ v.code }}</b></a> <span class="leise">{{ v.name|kurzname(v.code) }}</span></td>
+      <td class="eng" title="{{ v.code }} · {{ v.name }}">{{ kopieren(v.code) }}<a href="{{ url_for('standort_detail', sid=v.standort_id) }}" onclick="event.stopPropagation()"><b>{{ v.code }}</b></a>{% if rueck.get(v.standort_id) %} <span class="rueck" title="{{ rueck[v.standort_id] }}× nach Behebung wieder aufgetreten">↻{{ rueck[v.standort_id] }}</span>{% endif %} <span class="leise">{{ v.name|kurzname(v.code) }}</span></td>
       <td class="eng" title="{{ v.beschreibung }}">{{ v.beschreibung }}</td>
       <td class="eng">{{ kbadge(v.status, v.zusatz) }}</td>
       <td class="zahl" {% if v.seit %}title="seit {{ v.seit|datum }}"{% endif %}>{% if v.seit %}{{ v.seit|tage_kurz }} T{% else %}<span class="leise">–</span>{% endif %}</td>
+      <td class="zahl {{ 'ruhe-alt' if alter is not none and alter >= 14 and v.status != STATUS[2] }}" title="Letzter Eintrag am {{ v.letzt_datum|datum }}">{% if alter is not none %}{{ alter }} T{% endif %}</td>
       <td title="{{ v.letzt_datum|datum }}: {{ v.letzt_kommentar }}">
         <div class="stand2">{% if frisch %}<span class="frisch">●</span> {% endif %}<span class="stand-datum {{ 'frisch-datum' if frisch }}">{{ v.letzt_datum|datum }}</span>
         {% if kommentar %}{{ kommentar }}{% else %}<span class="leise">aus Excel importiert</span>{% endif %}</div>

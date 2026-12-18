@@ -25,7 +25,7 @@ import importer
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE, "daten.db")
 HOST, PORT = "127.0.0.1", 5055
-APP_VERSION = "1.22"  # bei jeder Änderung erhöhen: alte laufende Fenster werden dann ersetzt
+APP_VERSION = "1.23"  # bei jeder Änderung erhöhen: alte laufende Fenster werden dann ersetzt
 
 STATUS = ["Problem besteht", "Problem wird behoben", "Problem wurde behoben"]
 OFFEN = STATUS[:2]
@@ -51,6 +51,7 @@ FILTER = {
     "beobachtung": ("Beobachtung", [STATUS[1]]),
     "behoben": ("Behoben", [STATUS[2]]),
     "alle": ("Alle", STATUS),
+    "rueckfall": ("↻ Rückfälle", OFFEN),
 }
 
 SCHEMA = """
@@ -247,6 +248,23 @@ def globals_():
             "db_leer": ist_leer()}
 
 
+def rueckfaelle():
+    """Standort-ID -> Anzahl Rückfälle: ein behobener Vorgang wurde wieder geöffnet,
+    oder an einem Standort kam nach einer Behebung (früherer Tag) ein neuer Vorgang."""
+    sql = """
+    SELECT standort_id, COUNT(*) FROM (
+      SELECT v.standort_id FROM historie h JOIN vorgang v ON v.id = h.vorgang_id
+       WHERE h.status_alt = :behoben AND h.status_neu <> :behoben
+      UNION ALL
+      SELECT v.standort_id FROM vorgang v
+       WHERE EXISTS (SELECT 1 FROM vorgang w JOIN historie hw ON hw.vorgang_id = w.id
+                      WHERE w.standort_id = v.standort_id AND w.id < v.id
+                        AND hw.status_neu = :behoben
+                        AND hw.datum < (SELECT MIN(datum) FROM historie WHERE vorgang_id = v.id))
+    ) GROUP BY standort_id"""
+    return dict(db().execute(sql, {"behoben": STATUS[2]}).fetchall())
+
+
 # ---------------------------------------------------------------- Übersicht
 @app.route("/")
 def uebersicht():
@@ -256,7 +274,9 @@ def uebersicht():
     if fkey not in FILTER:
         fkey = "offen"
     q = request.args.get("q", "").strip()
+    sortierung = request.args.get("sort", "")
     statuse = FILTER[fkey][1]
+    rueck = rueckfaelle()
 
     sql = VORGANG_LISTE_SQL + " WHERE s.archiviert=0 AND v.status IN (%s)" % (
         ",".join("?" * len(statuse)))
@@ -264,12 +284,16 @@ def uebersicht():
     if fkey in ZUSATZ_KEY.values():
         sql += " AND v.zusatz=?"
         params.append({k: z for z, k in ZUSATZ_KEY.items()}[fkey])
+    if fkey == "rueckfall":
+        sql += " AND s.id IN (%s)" % ",".join(str(int(i)) for i in rueck) if rueck else " AND 0"
     if q:
         sql += (" AND (s.code LIKE ? OR s.name LIKE ? OR v.beschreibung LIKE ?"
                 " OR v.ticket_id LIKE ?)")
         params += [f"%{q}%"] * 4
-    # Schlimmste zuerst, innerhalb eines Status die ältesten oben, unbekanntes Datum zuletzt
-    sql += f" ORDER BY {STATUS_ORDER}, v.seit IS NULL, v.seit, s.code, v.id"
+    if sortierung == "stand":  # am längsten nicht angefasst zuerst
+        sql += " ORDER BY letzt_datum, s.code, v.id"
+    else:  # Schlimmste zuerst, innerhalb eines Status die ältesten oben, unbekanntes Datum zuletzt
+        sql += f" ORDER BY {STATUS_ORDER}, v.seit IS NULL, v.seit, s.code, v.id"
     vorgaenge = db().execute(sql, params).fetchall()
 
     zahlen = {s: 0 for s in STATUS}
@@ -289,12 +313,17 @@ def uebersicht():
         "besteht": zahlen[STATUS[0]], "wird": zahlen[STATUS[1]],
         "behoben": zahlen[STATUS[2]], "alle": sum(zahlen.values()),
         **{ZUSATZ_KEY[z]: n for z, n in zusatz_zahlen.items()},
+        "rueckfall": db().execute(
+            "SELECT COUNT(*) FROM vorgang v JOIN standort s ON s.id=v.standort_id "
+            "WHERE s.archiviert=0 AND v.status IN (?,?) AND s.id IN (%s)"
+            % ",".join(str(int(i)) for i in rueck), OFFEN).fetchone()[0] if rueck else 0,
     }
     standorte_offen = len({v["standort_id"] for v in vorgaenge
                            if v["status"] in OFFEN})
     return render_template("uebersicht.html", vorgaenge=vorgaenge, fkey=fkey,
                            FILTER=FILTER, zahlen=zahlen_filter, q=q,
-                           standorte_offen=standorte_offen)
+                           standorte_offen=standorte_offen, rueck=rueck,
+                           sortierung=sortierung)
 
 
 # ---------------------------------------------------------------- Standorte

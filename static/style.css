@@ -188,7 +188,7 @@ h1 .kopier{vertical-align:2px}
 .filterleiste.klebend .chip{padding:5px 10px;white-space:nowrap}
 .filterleiste.klebend .chip.chip-unter{padding:4px 8px}
 .filterleiste.klebend input[type=search]{min-width:120px}
-@media (max-width:1240px){
+@media (max-width:1400px){
   .filterleiste.klebend{height:auto;min-height:50px;flex-wrap:wrap;padding:6px 0}
   .filterleiste.klebend .chips{flex-wrap:wrap}
 }
@@ -213,3 +213,7 @@ h1 .kopier{vertical-align:2px}
 @media (prefers-reduced-motion:reduce){#k-karte.k-rein,#k-karte.k-rein-zurueck{animation:none}}
 #kopier-hinweis{z-index:60}
 #pruef-modal .modal{overflow:hidden}
+.kompakt .c-ruhe{width:92px}.kompakt th a.sortlink{white-space:nowrap}
+.ruhe-alt{color:#b91c1c;font-weight:700}
+th a.sortlink{color:inherit}th a.sortlink.an{color:var(--akzent)}
+.rueck{display:inline-block;font-size:11px;font-weight:700;color:#9a3412;background:#ffedd5;border:1px solid #fdba74;border-radius:999px;padding:0 6px;line-height:16px}
