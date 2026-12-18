@@ -25,7 +25,7 @@ import importer
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE, "daten.db")
 HOST, PORT = "127.0.0.1", 5055
-APP_VERSION = "1.20"  # bei jeder Änderung erhöhen: alte laufende Fenster werden dann ersetzt
+APP_VERSION = "1.21"  # bei jeder Änderung erhöhen: alte laufende Fenster werden dann ersetzt
 
 STATUS = ["Problem besteht", "Problem wird behoben", "Problem wurde behoben"]
 OFFEN = STATUS[:2]

@@ -5,12 +5,26 @@
 <h1>Excel-Import</h1>
 
 <div class="karte">
-<form method="post" enctype="multipart/form-data" class="formular">
+<form method="post" enctype="multipart/form-data" class="formular" onsubmit="return dateiPruefen(this)">
+  <div class="meldung fehler" id="datei-fehler" hidden>Die Datei kann nicht gelesen werden. Ist sie noch in Excel geöffnet? Bitte in Excel schließen und die Datei neu auswählen.</div>
   <label>Excel-Datei (.xlsx)<input type="file" name="datei" accept=".xlsx,.xlsm" required></label>
   <label class="checkbox"><input type="checkbox" name="einzelpruefung" value="1" {{ 'checked' if einzel }}> Einzelprüfung</label>
   <div class="aktionen"><button class="knopf {{ '' if e else 'primaer' }}">Einlesen &amp; prüfen</button></div>
 </form>
 </div>
+<script>
+// Vorab lesen: eine in Excel geöffnete (gesperrte) Datei lässt der Browser sonst mit ERR_FAILED scheitern
+function dateiPruefen(form) {
+  var datei = form.datei.files[0];
+  if (!datei || form.dataset.geprueft) return true;
+  datei.arrayBuffer().then(function () {
+    form.dataset.geprueft = '1'; form.submit();
+  }, function () {
+    document.getElementById('datei-fehler').hidden = false;
+  });
+  return false;
+}
+</script>
 
 {% if e %}
 <h2>Vorschau: {{ e.dateiname }} <span class="badge grau">{{ 'Alarmliste' if e.format == 'alarm' else 'Projekt-Liste' }}</span></h2>

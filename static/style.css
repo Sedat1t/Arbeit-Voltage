@@ -206,3 +206,4 @@ h1 .kopier{vertical-align:2px}
 .sql-feld{font-family:Consolas,"Cascadia Mono",monospace;font-size:13px}
 .sql-tabellen{margin:12px 0;font-size:13px}.sql-tabellen summary{cursor:pointer;color:var(--akzent)}.sql-tabellen div{margin:3px 0 0 12px}
 .sql-ergebnis{overflow-x:auto}.sql-ergebnis td{white-space:pre-wrap}
+.meldung[hidden]{display:none}
